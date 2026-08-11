@@ -1,0 +1,6 @@
+{
+  "name": "Myntra E-Commerce",
+  "description": "Full-stack Myntra clone with product discovery, mega-menu, debounced search, filters, cart, wishlist, address manager, Razorpay/Stripe checkout, order tracking, and admin dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
