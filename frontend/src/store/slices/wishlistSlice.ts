@@ -2,10 +2,12 @@ import {createSlice, PayloadAction} from '@reduxjs/toolkit';
 
 interface WishlistState {
     itemIds: string[];
+    isWishlistOpen: boolean;
 }
 
 const initialState: WishlistState = {
     itemIds: [],
+    isWishlistOpen: false
 };
 
 const wishlistSlice = createSlice({
@@ -25,9 +27,12 @@ const wishlistSlice = createSlice({
                 // Otherwise, add it
                 state.itemIds.push(itemId);
             }
-        }
+        },
+        setIsWishlistOpen: (state, action: PayloadAction<boolean>) => {
+            state.isWishlistOpen = action.payload;
     }
-})
+    }
+});
 
-export const { toggleWishList, setWishlist } = wishlistSlice.actions; // Corrected: Single export statement
+export const { toggleWishList, setWishlist, setIsWishlistOpen } = wishlistSlice.actions; // Corrected: Single export statement
 export default wishlistSlice.reducer;

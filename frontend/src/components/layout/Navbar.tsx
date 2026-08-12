@@ -1,15 +1,18 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Search, Heart, ShoppingBag, User as UserIcon, X, ChevronRight, LogOut, ShieldCheck, Package } from 'lucide-react';
 import { Category, FilterState, User } from '../../types';
+import { useAppDispatch, useAppSelector } from '@/src/store/hooks';
+import { setIsWishlistOpen } from '@/src/store/slices/wishlistSlice';
+import { setFilters } from '@/src/store/slices/productSlice';
 
 interface NavbarProps {
-  user: User | null;
+  // user: User | null;
   wishlistCount: number;
   cartCount: number;
-  filters: FilterState;
-  setFilters: React.Dispatch<React.SetStateAction<FilterState>>;
+  // filters: FilterState;
+  // setFilters: React.Dispatch<React.SetStateAction<FilterState>>;
   onOpenAuth: () => void;
-  onOpenWishlist: () => void;
+  // onOpenWishlist: () => void;
   onOpenOrders: () => void;
   onOpenAdmin: () => void;
   onOpenCart: () => void;
@@ -17,19 +20,22 @@ interface NavbarProps {
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
-  user,
+  // user,
   wishlistCount,
   cartCount,
-  filters,
-  setFilters,
+  // filters,
+  // setFilters,
   onOpenAuth,
-  onOpenWishlist,
+  // onOpenWishlist,
   onOpenOrders,
   onOpenAdmin,
   onOpenCart,
   onLogout,
 }) => {
+  const user = useAppSelector(state => state.auth.user);
   const isAdmin = user?.seller === true;
+
+  const filters = useAppSelector(state => state.product.filters);
 
   const [searchInput, setSearchInput] = useState(filters.search);
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -37,6 +43,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [showProfileMenu, setShowProfileMenu] = useState(false);
 
   const searchRef = useRef<HTMLDivElement>(null);
+  const dispatch = useAppDispatch();
 
   const suggestions = ['Shirts', 'Shoes', 'Nike', 'Roadster', 'Jackets', 'Dresses'].filter(
     item => searchInput.trim().length > 0 && item.toLowerCase().includes(searchInput.toLowerCase())
@@ -44,14 +51,23 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const handleSuggestionClick = (term: string) => {
     setSearchInput(term);
-    setFilters(prev => ({ ...prev, search: term, searchQuery: term }));
+    // setFilters(prev => ({ ...prev, search: term, searchQuery: term }));
+    dispatch(setFilters({ search: term, searchQuery: term }));
     setShowSuggestions(false);
   };
+
+  const openWishlist = () => {
+    if (user) {
+      dispatch(setIsWishlistOpen(true));
+    } else {
+      onOpenAuth();
+    }
+  }
 
   // Debounced search input handler
   useEffect(() => {
     const timer = setTimeout(() => {
-      setFilters(prev => ({ ...prev, search: searchInput }));
+      dispatch(setFilters({ ...filters, searchQuery: searchInput }));
     }, 300);
 
     return () => clearTimeout(timer);
@@ -69,7 +85,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   }, []);
 
   const handleSelectCategory = (cat: Category) => {
-    setFilters(prev => ({ ...prev, category: cat }));
+    dispatch(setFilters({ ...filters, category: cat }));
     setActiveMegaCategory(null);
   };
 
@@ -82,7 +98,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <div className="flex items-center gap-8">
             <button
               onClick={() => {
-                setFilters(prev => ({ ...prev, category: 'All', searchQuery: '' }));
+                dispatch(setFilters({ category: 'All', searchQuery: '' }));
                 setSearchInput('');
               }}
               className="flex items-center gap-2 group text-left cursor-pointer focus:outline-none"
@@ -164,7 +180,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <button
                   onClick={() => {
                     setSearchInput('');
-                    setFilters(prev => ({ ...prev, searchQuery: '' }));
+                    dispatch(setFilters({ ...filters, searchQuery: '' }));
                   }}
                   className="absolute right-2 text-[#9496a2] hover:text-[#282c3f] p-1"
                 >
@@ -267,7 +283,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             {/* Wishlist Icon */}
             <button
-              onClick={onOpenWishlist}
+              onClick={openWishlist}
               className="flex flex-col items-center justify-center relative group cursor-pointer text-[#282c3f] hover:text-[#ff3f6c] transition-colors"
             >
               <Heart className="w-5 h-5 stroke-[1.8]" />
@@ -300,4 +316,3 @@ export const Navbar: React.FC<NavbarProps> = ({
     </header>
   );
 };
-

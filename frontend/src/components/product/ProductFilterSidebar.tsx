@@ -1,36 +1,32 @@
 import React, { useState } from 'react';
 import { Category, FilterState } from '../../types';
 import { Filter, RotateCcw, Search, Star } from 'lucide-react';
+import { useAppDispatch, useAppSelector } from '@/src/store/hooks';
+import { setFilters, resetFilters } from '@/src/store/slices/productSlice';
 
 interface ProductFilterSidebarProps {
-  filters: FilterState;
-  setFilters: React.Dispatch<React.SetStateAction<FilterState>>;
-  resetFilters: () => void;
+  // filters: FilterState;
+  // setFilters: React.Dispatch<React.SetStateAction<FilterState>>;
+  // resetFilters: () => void;
   availableBrands: string[];
 }
 
 export const ProductFilterSidebar: React.FC<ProductFilterSidebarProps> = ({
-  filters,
-  setFilters,
-  resetFilters,
+  // filters,
+  // setFilters,
+  // resetFilters,
   availableBrands,
 }) => {
   const [brandSearch, setBrandSearch] = useState('');
+  const filters = useAppSelector(state => state.product.filters);
+  const dispatch = useAppDispatch();
 
   const filteredBrandsList = availableBrands.filter(b =>
     b.toLowerCase().includes(brandSearch.toLowerCase())
   );
 
   const handleBrandToggle = (brandName: string) => {
-    setFilters(prev => {
-      const isSelected = prev.brands.includes(brandName);
-      return {
-        ...prev,
-        brands: isSelected
-          ? prev.brands.filter(b => b !== brandName)
-          : [...prev.brands, brandName],
-      };
-    });
+    dispatch(setFilters({ ...filters, brands: filters.brands.includes(brandName) ? filters.brands.filter(b => b !== brandName) : [...filters.brands, brandName] }));
   };
 
   const categoriesList: Category[] = ['Men', 'Women', 'Kids', 'Home & Living', 'Beauty', 'Footwear'];
@@ -45,7 +41,7 @@ export const ProductFilterSidebar: React.FC<ProductFilterSidebarProps> = ({
           <span>Filters</span>
         </div>
         <button
-          onClick={resetFilters}
+          onClick={() => dispatch(resetFilters())}
           className="flex items-center gap-1 text-[11px] font-extrabold text-[#ff3f6c] hover:text-[#282c3f] transition-colors cursor-pointer"
         >
           <RotateCcw className="w-3 h-3" />
@@ -62,7 +58,7 @@ export const ProductFilterSidebar: React.FC<ProductFilterSidebarProps> = ({
               type="radio"
               name="category"
               checked={filters.category === 'All'}
-              onChange={() => setFilters(prev => ({ ...prev, category: 'All' }))}
+              onChange={() => dispatch(setFilters({ ...filters, category: 'All' }))}
               className="accent-[#ff3f6c]"
             />
             <span>All Categories</span>
@@ -73,7 +69,7 @@ export const ProductFilterSidebar: React.FC<ProductFilterSidebarProps> = ({
                 type="radio"
                 name="category"
                 checked={filters.category === cat}
-                onChange={() => setFilters(prev => ({ ...prev, category: cat }))}
+                onChange={() => dispatch(setFilters({ ...filters, category: cat }))}
                 className="accent-[#ff3f6c]"
               />
               <span>{cat}</span>
@@ -131,10 +127,7 @@ export const ProductFilterSidebar: React.FC<ProductFilterSidebarProps> = ({
           step="100"
           value={filters.priceRange[1]}
           onChange={e =>
-            setFilters(prev => ({
-              ...prev,
-              priceRange: [prev.priceRange[0], Number(e.target.value)],
-            }))
+            dispatch(setFilters({ ...filters, priceRange: [filters.priceRange[0], Number(e.target.value)] }))
           }
           className="w-full accent-[#ff3f6c] cursor-pointer"
         />
@@ -159,7 +152,7 @@ export const ProductFilterSidebar: React.FC<ProductFilterSidebarProps> = ({
                 type="radio"
                 name="discount"
                 checked={filters.discountMin === d.val}
-                onChange={() => setFilters(prev => ({ ...prev, discountMin: d.val }))}
+                onChange={() => dispatch(setFilters({ ...filters, discountMin: d.val }))}
                 className="accent-[#ff3f6c]"
               />
               <span>{d.label}</span>
@@ -178,7 +171,7 @@ export const ProductFilterSidebar: React.FC<ProductFilterSidebarProps> = ({
                 type="radio"
                 name="rating"
                 checked={filters.minRating === star}
-                onChange={() => setFilters(prev => ({ ...prev, minRating: star }))}
+                onChange={() => dispatch(setFilters({ ...filters, minRating: star }))}
                 className="accent-[#ff3f6c]"
               />
               <span className="flex items-center gap-1">

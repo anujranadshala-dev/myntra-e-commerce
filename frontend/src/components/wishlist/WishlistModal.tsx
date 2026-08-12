@@ -3,12 +3,12 @@ import { Product } from '../../types';
 import { Heart, X, Trash2, ShoppingBag, Star, ArrowRight } from 'lucide-react';
 
 import { useAppSelector, useAppDispatch } from '../../store/hooks';
-import { toggleWishList } from '../../store/slices/wishlistSlice';
+import { setIsWishlistOpen, toggleWishList } from '../../store/slices/wishlistSlice';
 
 
 interface WishlistModalProps {
-  isOpen: boolean;
-  onClose: () => void;
+  // isOpen: boolean;
+  // onClose: () => void;
   onOpenCart: () => void;
   wishlist: Product[];
   // onRemoveFromWishlist: (productId: string) => void;
@@ -16,13 +16,16 @@ interface WishlistModalProps {
 }
 
 export const WishlistModal: React.FC<WishlistModalProps> = ({
-  isOpen,
-  onClose,
+  // isOpen,
+  // onClose,
   onOpenCart,
   wishlist,
   // onRemoveFromWishlist,
   onAddToCart,
 }) => {
+  const isOpen = useAppSelector(state => state.wishlist.isWishlistOpen);
+  const dispatch = useAppDispatch();
+
 
   if (!isOpen) return null;
 
@@ -34,8 +37,6 @@ export const WishlistModal: React.FC<WishlistModalProps> = ({
     // onClose();
     // onOpenCart();
   };
-
-  const dispatch = useAppDispatch();
 
 
   return (
@@ -50,7 +51,7 @@ export const WishlistModal: React.FC<WishlistModalProps> = ({
               My Wishlist <span className="text-xs text-rose-600">({wishlist.length} Items)</span>
             </h2>
           </div>
-          <button onClick={onClose} className="p-1 text-gray-400 hover:text-gray-700 rounded-lg">
+          <button onClick={() => dispatch(setIsWishlistOpen(false))} className="p-1 text-gray-400 hover:text-gray-700 rounded-lg">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -65,7 +66,7 @@ export const WishlistModal: React.FC<WishlistModalProps> = ({
               <h3 className="text-sm font-extrabold text-gray-900 uppercase">Your Wishlist is Empty</h3>
               <p className="text-xs text-gray-500">Save your favorite fashion items here to buy them later.</p>
               <button
-                onClick={onClose}
+                onClick={() => dispatch(setIsWishlistOpen(false))}
                 className="px-6 py-2.5 bg-rose-600 text-white font-bold text-xs uppercase tracking-wider rounded-lg shadow hover:bg-rose-700 cursor-pointer"
               >
                 Explore Products

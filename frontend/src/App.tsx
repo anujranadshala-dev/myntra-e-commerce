@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Navbar } from './components/layout/Navbar';
 import { Footer } from './components/layout/Footer';
 import { HeroBanner } from './components/home/HeroBanner';
@@ -12,42 +12,32 @@ import { OrderHistoryView } from './components/orders/OrderHistoryView';
 import { AuthModal } from './components/auth/AuthModal';
 import { AdminDashboard } from './components/admin/AdminDashboard';
 import { useAppSelector, useAppDispatch } from './store/hooks';
-import { toggleWishList, setWishlist } from './store/slices/wishlistSlice';
+import { toggleWishList, setWishlist, setIsWishlistOpen } from './store/slices/wishlistSlice';
+import { setProducts, filterProducts, resetFilters, setFilters } from './store/slices/productSlice';
+import { setUser } from './store/slices/authSlice';
 
 import mockUsers from './data/mockUsers'; // Import mock users
 import { Product, FilterState, CartItem, User, Order } from './types';
 import { CheckCircle2 } from 'lucide-react';
 import { INITIAL_PRODUCTS } from './data/mockProducts';
 
-const INITIAL_FILTERS: FilterState = {
-  search: '',
-  searchQuery: '',
-  category: 'All',
-  subCategory: 'All',
-  gender: 'All',
-  brands: [],
-  priceRange: [0, 10000],
-  discountMin: 0,
-  minPrice: 0,
-  maxPrice: 10000,
-  minRating: 0,
-  sortBy: 'relevance',
-};
-
 export default function App() {
-  const [filters, setFilters] = useState<FilterState>(INITIAL_FILTERS);
-  const [user, setUser] = useState<User | null>(null);
-  const [products, setProducts] = useState<Product[]>(INITIAL_PRODUCTS);
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   // State from Redux Store
   const wishlistIds = useAppSelector(state => state.wishlist.itemIds);
+  const products = useAppSelector(state => state.product.products);
+  const user = useAppSelector(state => state.auth.user);
+  const filteredProducts = useAppSelector(filterProducts);
+  const filters = useAppSelector(state => state.product.filters);
   const dispatch = useAppDispatch();
+  useEffect(() => {
+    dispatch(setProducts(INITIAL_PRODUCTS));
+  }, [dispatch]);
 
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [selectedProductPDP, setSelectedProductPDP] = useState<Product | null>(null);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
-  const [isWishlistOpen, setIsWishlistOpen] = useState(false);
   const [isOrdersOpen, setIsOrdersOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -58,38 +48,37 @@ export default function App() {
     return Array.from(new Set(products.map((p: Product) => p.brand))).sort();
   }, [products]);
 
-  // Filtering & Sorting Products
-  const filteredProducts = useMemo(() => {
-    return products
-      .filter((product: Product) => {
-        if (filters.search) {
-          const q = filters.search.toLowerCase();
-          const matchTitle = product.title.toLowerCase().includes(q);
-          const matchBrand = product.brand.toLowerCase().includes(q);
-          const matchCategory = product.category.toLowerCase().includes(q);
-          if (!matchTitle && !matchBrand && !matchCategory) return false;
-        }
+  // const filteredProducts = useMemo(() => {
+  //   return products
+  //     .filter((product: Product) => {
+  //       if (filters.search) {
+  //         const q = filters.search.toLowerCase();
+  //         const matchTitle = product.title.toLowerCase().includes(q);
+  //         const matchBrand = product.brand.toLowerCase().includes(q);
+  //         const matchCategory = product.category.toLowerCase().includes(q);
+  //         if (!matchTitle && !matchBrand && !matchCategory) return false;
+  //       }
 
-        if (filters.category !== 'All' && product.category !== filters.category) return false;
-        if (filters.gender !== 'All') {
-          if (product.gender !== filters.gender && product.gender !== 'Unisex') {
-            return false;
-          }
-        }
-        if (filters.brands.length > 0 && !filters.brands.includes(product.brand)) return false;
-        if (product.price < filters.minPrice || product.price > filters.maxPrice) return false;
-        if (product.rating < filters.minRating) return false;
+  //       if (filters.category !== 'All' && product.category !== filters.category) return false;
+  //       if (filters.gender !== 'All') {
+  //         if (product.gender !== filters.gender && product.gender !== 'Unisex') {
+  //           return false;
+  //         }
+  //       }
+  //       if (filters.brands.length > 0 && !filters.brands.includes(product.brand)) return false;
+  //       if (product.price < filters.minPrice || product.price > filters.maxPrice) return false;
+  //       if (product.rating < filters.minRating) return false;
 
-        return true;
-      })
-      .sort((a: Product, b: Product) => {
-        if (filters.sortBy === 'price-low') return a.price - b.price;
-        if (filters.sortBy === 'price-high') return b.price - a.price;
-        if (filters.sortBy === 'rating') return b.rating - a.rating;
-        if (filters.sortBy === 'discount') return (b.discountPercentage || 0) - (a.discountPercentage || 0);
-        return 0; // relevance
-      });
-  }, [products, filters]);
+  //       return true;
+  //     })
+  //     .sort((a: Product, b: Product) => {
+  //       if (filters.sortBy === 'price-low') return a.price - b.price;
+  //       if (filters.sortBy === 'price-high') return b.price - a.price;
+  //       if (filters.sortBy === 'rating') return b.rating - a.rating;
+  //       if (filters.sortBy === 'discount') return (b.discountPercentage || 0) - (a.discountPercentage || 0);
+  //       return 0; // relevance
+  //     });
+  // }, [products, filters]);
 
   // Wishlist Items
   const wishlistProducts = useMemo(() => {
@@ -127,7 +116,7 @@ export default function App() {
     const userFromDb = mockUsers.find(u => u.id === loggedInUser.id);
     if (!userFromDb) return;
 
-    setUser(userFromDb);
+    dispatch(setUser(userFromDb));
     // Load user-specific data into app state
     dispatch(setWishlist(userFromDb.wishlistIds || []));
     setCartItems(userFromDb.cartItems || []);
@@ -135,7 +124,7 @@ export default function App() {
   };
 
   const handleLogout = () => {
-    setUser(null);
+    dispatch(setUser(null));
     // Clear all user-specific data
     dispatch(setWishlist([]));
     setCartItems([]);
@@ -144,7 +133,7 @@ export default function App() {
     setIsAdminOpen(false);
     setIsCheckoutOpen(false);
     setIsOrdersOpen(false);
-    setIsWishlistOpen(false);
+    dispatch(setIsWishlistOpen(false));
   };
 
   // --- Data Mutation Handlers (Simulating API calls) ---
@@ -202,10 +191,6 @@ export default function App() {
     setIsOrdersOpen(true);
   };
 
-  const resetFilters = () => {
-    setFilters(INITIAL_FILTERS);
-  };
-
   // Admin Product Actions
   const handleAddProduct = (newP: Partial<Product>) => {
     const created: Product = {
@@ -223,30 +208,33 @@ export default function App() {
       rating: 4.5,
       ratingsCount: 12,
     };
-    setProducts(prev => [created, ...prev]);
+    // setProducts(prev => [created, ...prev]);
+    dispatch(setProducts([created, ...products])); // Update Redux store
   };
 
   const handleUpdateProduct = (updatedP: Partial<Product>) => {
-    setProducts(prev =>
-      prev.map(p => (p.id === updatedP.id ? ({ ...p, ...updatedP } as Product) : p))
-    );
+    // setProducts(prev =>
+    //   prev.map(p => (p.id === updatedP.id ? ({ ...p, ...updatedP } as Product) : p))
+    // );
+    dispatch(setProducts(products.map(p => (p.id === updatedP.id ? ({ ...p, ...updatedP } as Product) : p)))); // Update Redux store
   };
 
   const handleDeleteProduct = (id: string) => {
-    setProducts(prev => prev.filter(p => p.id !== id));
+    // setProducts(prev => prev.filter(p => p.id !== id));
+    dispatch(setProducts(products.filter(p => p.id !== id))); // Update Redux store
   };
 
   return (
     <div className="min-h-screen bg-gray-50/50 flex flex-col font-sans antialiased text-gray-900">
       {/* Navbar */}
       <Navbar
-        user={user}
+        // user={user}
         wishlistCount={wishlistIds.length}
         cartCount={priceSummary.itemCount}
-        filters={filters}
-        setFilters={setFilters}
+        // filters={filters}
+        // setFilters={setFilters}
         onOpenAuth={() => setIsAuthOpen(true)}
-        onOpenWishlist={() => setIsWishlistOpen(true)}
+        // onOpenWishlist={() => dispatch(setIsWishlistOpen(true))}
         onOpenOrders={() => setIsOrdersOpen(true)}
         onOpenAdmin={() => setIsAdminOpen(true)}
         onOpenCart={() => setIsCartOpen(true)}
@@ -278,21 +266,21 @@ export default function App() {
         )}
 
         {/* Hero Promotional Banner */}
-        <HeroBanner onSelectCategory={cat => setFilters(f => ({ ...f, category: cat }))} />
+        <HeroBanner onSelectCategory={cat => dispatch(setFilters({ ...filters, category: cat }))} />
 
         {/* Product Catalog Section */}
         <div className="flex flex-col lg:flex-row gap-6">
           <ProductFilterSidebar
-            filters={filters}
-            setFilters={setFilters}
-            resetFilters={resetFilters}
+            // filters={filters}
+            // setFilters={setFilters}
+            // resetFilters={resetFilters}
             availableBrands={availableBrands}
           />
           <ProductGrid
             products={filteredProducts}
-            filters={filters}
-            setFilters={setFilters}
-            resetFilters={resetFilters}
+            // filters={filters}
+            // setFilters={setFilters}
+            // resetFilters={resetFilters}
             onQuickView={p => setSelectedProductPDP(p)}
             wishlistIds={wishlistIds}
             onToggleWishlist={handleToggleWishlist}
@@ -342,8 +330,8 @@ export default function App() {
       />
 
       <WishlistModal
-        isOpen={isWishlistOpen}
-        onClose={() => setIsWishlistOpen(false)}
+        // isOpen={isWishlistOpen}
+        // onClose={() => dispatch(setIsWishlistOpen(false))}
         onOpenCart={() => setIsCartOpen(true)}
         wishlist={wishlistProducts}
         // onRemoveFromWishlist={id => dispatch(toggleWishList(id))}

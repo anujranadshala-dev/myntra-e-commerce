@@ -2,13 +2,15 @@ import React from 'react';
 import { ProductCard } from './ProductCard';
 import { Product, FilterState } from '../../types';
 import { ArrowUpDown, X, PackageX } from 'lucide-react';
+import { useAppDispatch, useAppSelector } from '@/src/store/hooks';
+import { resetFilters, setFilters } from '@/src/store/slices/productSlice';
 
 interface ProductGridProps {
   products: Product[];
   loading?: boolean;
-  filters: FilterState;
-  setFilters: React.Dispatch<React.SetStateAction<FilterState>>;
-  resetFilters: () => void;
+  // filters: FilterState;
+  // setFilters: React.Dispatch<React.SetStateAction<FilterState>>;
+  // resetFilters: () => void;
   onQuickView: (product: Product) => void;
   wishlistIds?: string[];
   onToggleWishlist?: (product: Product) => void;
@@ -18,19 +20,20 @@ interface ProductGridProps {
 export const ProductGrid: React.FC<ProductGridProps> = ({
   products,
   loading = false,
-  filters,
-  setFilters,
-  resetFilters,
+  // filters,
+  // setFilters,
+  // resetFilters,
   onQuickView,
   wishlistIds = [],
   onToggleWishlist,
   onAddToCart,
 }) => {
+
+    const filters = useAppSelector(state => state.product.filters);
+    const dispatch = useAppDispatch();
+
   const removeBrandChip = (brand: string) => {
-    setFilters(prev => ({
-      ...prev,
-      brands: prev.brands.filter(b => b !== brand),
-    }));
+    dispatch(setFilters({ ...filters, brands: filters.brands.filter(b => b !== brand) }));
   };
 
   return (
@@ -58,7 +61,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
           <span className="text-xs font-bold text-gray-500 uppercase">Sort By:</span>
           <select
             value={filters.sortBy}
-            onChange={e => setFilters(prev => ({ ...prev, sortBy: e.target.value as any }))}
+            onChange={e => dispatch(setFilters({ ...filters, sortBy: e.target.value as any }))}
             className="bg-gray-50 border border-gray-200 text-xs font-bold text-gray-800 rounded-md px-3 py-1.5 focus:outline-none focus:border-rose-400 cursor-pointer"
           >
             <option value="popularity">Popularity</option>
@@ -78,7 +81,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
           {filters.category !== 'All' && (
             <span className="bg-rose-50 text-rose-700 font-bold px-2.5 py-1 rounded-full border border-rose-200 flex items-center gap-1">
               Category: {filters.category}
-              <X className="w-3 h-3 cursor-pointer" onClick={() => setFilters(prev => ({ ...prev, category: 'All' }))} />
+              <X className="w-3 h-3 cursor-pointer" onClick={() => dispatch(setFilters({ ...filters, category: 'All' }))} />
             </span>
           )}
 
@@ -92,19 +95,19 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
           {filters.discountMin > 0 && (
             <span className="bg-rose-50 text-rose-700 font-bold px-2.5 py-1 rounded-full border border-rose-200 flex items-center gap-1">
               {filters.discountMin}%+ Discount
-              <X className="w-3 h-3 cursor-pointer" onClick={() => setFilters(prev => ({ ...prev, discountMin: 0 }))} />
+              <X className="w-3 h-3 cursor-pointer" onClick={() => dispatch(setFilters({ ...filters, discountMin: 0 }))} />
             </span>
           )}
 
           {filters.minRating > 0 && (
             <span className="bg-rose-50 text-rose-700 font-bold px-2.5 py-1 rounded-full border border-rose-200 flex items-center gap-1">
               {filters.minRating}★ & above
-              <X className="w-3 h-3 cursor-pointer" onClick={() => setFilters(prev => ({ ...prev, minRating: 0 }))} />
+              <X className="w-3 h-3 cursor-pointer" onClick={() => dispatch(setFilters({ ...filters, minRating: 0 }))} />
             </span>
           )}
 
           <button
-            onClick={resetFilters}
+            onClick={() => dispatch(resetFilters())}
             className="text-[11px] font-bold text-gray-500 hover:text-rose-600 underline ml-2 cursor-pointer"
           >
             Clear All
@@ -137,7 +140,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
             Try resetting your price range, clearing brand filters, or searching for broader terms like "shirt", "jeans", or "nike".
           </p>
           <button
-            onClick={resetFilters}
+            onClick={() => dispatch(resetFilters())}
             className="bg-rose-600 text-white font-bold text-xs uppercase tracking-wider px-6 py-2.5 rounded-lg shadow-md hover:bg-rose-700 transition-colors cursor-pointer"
           >
             Reset All Filters
