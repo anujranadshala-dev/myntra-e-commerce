@@ -3,16 +3,11 @@ import { Search, Heart, ShoppingBag, User as UserIcon, X, ChevronRight, LogOut, 
 import { Category, FilterState, User } from '../../types';
 import { useAppDispatch, useAppSelector } from '@/src/store/hooks';
 import { setIsWishlistOpen } from '@/src/store/slices/wishlistSlice';
-import { setFilters } from '@/src/store/slices/productSlice';
+import { setFilters } from '@/src/store/slices/filterSlice';
 
 interface NavbarProps {
-  // user: User | null;
-  wishlistCount: number;
   cartCount: number;
-  // filters: FilterState;
-  // setFilters: React.Dispatch<React.SetStateAction<FilterState>>;
   onOpenAuth: () => void;
-  // onOpenWishlist: () => void;
   onOpenOrders: () => void;
   onOpenAdmin: () => void;
   onOpenCart: () => void;
@@ -20,13 +15,8 @@ interface NavbarProps {
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
-  // user,
-  wishlistCount,
   cartCount,
-  // filters,
-  // setFilters,
   onOpenAuth,
-  // onOpenWishlist,
   onOpenOrders,
   onOpenAdmin,
   onOpenCart,
@@ -35,7 +25,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   const user = useAppSelector(state => state.auth.user);
   const isAdmin = user?.seller === true;
 
-  const filters = useAppSelector(state => state.product.filters);
+  const filters = useAppSelector(state => state.filter.filters);
+  const wishlistCount = useAppSelector(state => state.wishlist.itemIds.length);
 
   const [searchInput, setSearchInput] = useState(filters.search);
   const [showSuggestions, setShowSuggestions] = useState(false);

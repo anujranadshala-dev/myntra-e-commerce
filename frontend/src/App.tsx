@@ -12,78 +12,39 @@ import { OrderHistoryView } from './components/orders/OrderHistoryView';
 import { AuthModal } from './components/auth/AuthModal';
 import { AdminDashboard } from './components/admin/AdminDashboard';
 import { useAppSelector, useAppDispatch } from './store/hooks';
-import { toggleWishList, setWishlist, setIsWishlistOpen } from './store/slices/wishlistSlice';
-import { setProducts, filterProducts, resetFilters, setFilters } from './store/slices/productSlice';
+import { setWishlist, setIsWishlistOpen } from './store/slices/wishlistSlice';
+import { setProducts, setSelectedProductPDP } from './store/slices/productSlice';
+import { filterProducts, setFilters } from './store/slices/filterSlice';
 import { setUser } from './store/slices/authSlice';
 
 import mockUsers from './data/mockUsers'; // Import mock users
-import { Product, FilterState, CartItem, User, Order } from './types';
+import { Product, CartItem, User, Order } from './types';
 import { CheckCircle2 } from 'lucide-react';
 import { INITIAL_PRODUCTS } from './data/mockProducts';
 
 export default function App() {
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   // State from Redux Store
-  const wishlistIds = useAppSelector(state => state.wishlist.itemIds);
   const products = useAppSelector(state => state.product.products);
   const user = useAppSelector(state => state.auth.user);
   const filteredProducts = useAppSelector(filterProducts);
-  const filters = useAppSelector(state => state.product.filters);
-  const dispatch = useAppDispatch();
+  const filters = useAppSelector(state => state.filter.filters);
+  const selectedProductPDP = useAppSelector(state => state.product.selectedProductPDP);
+
+   const dispatch = useAppDispatch();
+
   useEffect(() => {
     dispatch(setProducts(INITIAL_PRODUCTS));
   }, [dispatch]);
 
   const [isCartOpen, setIsCartOpen] = useState(false);
-  const [selectedProductPDP, setSelectedProductPDP] = useState<Product | null>(null);
+  // const [selectedProductPDP, setSelectedProductPDP] = useState<Product | null>(null);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [isOrdersOpen, setIsOrdersOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [orders, setOrders] = useState<Order[]>([]);
   const [successOrderBanner, setSuccessOrderBanner] = useState<Order | null>(null);
-
-  // Available brands derived from current products dataset
-  const availableBrands = useMemo(() => {
-    return Array.from(new Set(products.map((p: Product) => p.brand))).sort();
-  }, [products]);
-
-  // const filteredProducts = useMemo(() => {
-  //   return products
-  //     .filter((product: Product) => {
-  //       if (filters.search) {
-  //         const q = filters.search.toLowerCase();
-  //         const matchTitle = product.title.toLowerCase().includes(q);
-  //         const matchBrand = product.brand.toLowerCase().includes(q);
-  //         const matchCategory = product.category.toLowerCase().includes(q);
-  //         if (!matchTitle && !matchBrand && !matchCategory) return false;
-  //       }
-
-  //       if (filters.category !== 'All' && product.category !== filters.category) return false;
-  //       if (filters.gender !== 'All') {
-  //         if (product.gender !== filters.gender && product.gender !== 'Unisex') {
-  //           return false;
-  //         }
-  //       }
-  //       if (filters.brands.length > 0 && !filters.brands.includes(product.brand)) return false;
-  //       if (product.price < filters.minPrice || product.price > filters.maxPrice) return false;
-  //       if (product.rating < filters.minRating) return false;
-
-  //       return true;
-  //     })
-  //     .sort((a: Product, b: Product) => {
-  //       if (filters.sortBy === 'price-low') return a.price - b.price;
-  //       if (filters.sortBy === 'price-high') return b.price - a.price;
-  //       if (filters.sortBy === 'rating') return b.rating - a.rating;
-  //       if (filters.sortBy === 'discount') return (b.discountPercentage || 0) - (a.discountPercentage || 0);
-  //       return 0; // relevance
-  //     });
-  // }, [products, filters]);
-
-  // Wishlist Items
-  const wishlistProducts = useMemo(() => {
-    return products.filter(p => wishlistIds.includes(p.id));
-  }, [products, wishlistIds]);
 
   // Price Summary
   const priceSummary = useMemo(() => {
@@ -134,15 +95,6 @@ export default function App() {
     setIsCheckoutOpen(false);
     setIsOrdersOpen(false);
     dispatch(setIsWishlistOpen(false));
-  };
-
-  // --- Data Mutation Handlers (Simulating API calls) ---
-  const handleToggleWishlist = (product: Product) => {
-    if (!user) {
-      setIsAuthOpen(true);
-      return;
-    }
-    dispatch(toggleWishList(product.id));
   };
 
   const handleAddToCart = (product: Product, size: string) => {
@@ -208,19 +160,14 @@ export default function App() {
       rating: 4.5,
       ratingsCount: 12,
     };
-    // setProducts(prev => [created, ...prev]);
     dispatch(setProducts([created, ...products])); // Update Redux store
   };
 
   const handleUpdateProduct = (updatedP: Partial<Product>) => {
-    // setProducts(prev =>
-    //   prev.map(p => (p.id === updatedP.id ? ({ ...p, ...updatedP } as Product) : p))
-    // );
     dispatch(setProducts(products.map(p => (p.id === updatedP.id ? ({ ...p, ...updatedP } as Product) : p)))); // Update Redux store
   };
 
   const handleDeleteProduct = (id: string) => {
-    // setProducts(prev => prev.filter(p => p.id !== id));
     dispatch(setProducts(products.filter(p => p.id !== id))); // Update Redux store
   };
 
@@ -228,13 +175,8 @@ export default function App() {
     <div className="min-h-screen bg-gray-50/50 flex flex-col font-sans antialiased text-gray-900">
       {/* Navbar */}
       <Navbar
-        // user={user}
-        wishlistCount={wishlistIds.length}
         cartCount={priceSummary.itemCount}
-        // filters={filters}
-        // setFilters={setFilters}
         onOpenAuth={() => setIsAuthOpen(true)}
-        // onOpenWishlist={() => dispatch(setIsWishlistOpen(true))}
         onOpenOrders={() => setIsOrdersOpen(true)}
         onOpenAdmin={() => setIsAdminOpen(true)}
         onOpenCart={() => setIsCartOpen(true)}
@@ -271,19 +213,10 @@ export default function App() {
         {/* Product Catalog Section */}
         <div className="flex flex-col lg:flex-row gap-6">
           <ProductFilterSidebar
-            // filters={filters}
-            // setFilters={setFilters}
-            // resetFilters={resetFilters}
-            availableBrands={availableBrands}
           />
           <ProductGrid
             products={filteredProducts}
-            // filters={filters}
-            // setFilters={setFilters}
-            // resetFilters={resetFilters}
-            onQuickView={p => setSelectedProductPDP(p)}
-            wishlistIds={wishlistIds}
-            onToggleWishlist={handleToggleWishlist}
+            onQuickView={p => dispatch(setSelectedProductPDP(p))}
             onAddToCart={handleAddToCart}
           />
         </div>
@@ -293,14 +226,11 @@ export default function App() {
       <Footer />
 
       {/* MODALS & DRAWERS */}
-      <ProductDetailModal
-        product={selectedProductPDP}
-        onClose={() => setSelectedProductPDP(null)}
-        onOpenCart={() => setIsCartOpen(true)}
-        isWishlisted={selectedProductPDP ? wishlistIds.includes(selectedProductPDP.id) : false}
-        onToggleWishlist={handleToggleWishlist}
-        onAddToCart={handleAddToCart}
-      />
+        {selectedProductPDP && <ProductDetailModal
+          product={selectedProductPDP}
+          onOpenCart={() => setIsCartOpen(true)}
+          onAddToCart={handleAddToCart}
+        />}
 
       <CartDrawer
         isOpen={isCartOpen}
@@ -330,11 +260,6 @@ export default function App() {
       />
 
       <WishlistModal
-        // isOpen={isWishlistOpen}
-        // onClose={() => dispatch(setIsWishlistOpen(false))}
-        onOpenCart={() => setIsCartOpen(true)}
-        wishlist={wishlistProducts}
-        // onRemoveFromWishlist={id => dispatch(toggleWishList(id))}
         onAddToCart={handleAddToCart}
       />
 

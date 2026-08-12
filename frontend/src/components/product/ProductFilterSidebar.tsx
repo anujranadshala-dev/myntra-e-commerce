@@ -2,26 +2,19 @@ import React, { useState } from 'react';
 import { Category, FilterState } from '../../types';
 import { Filter, RotateCcw, Search, Star } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '@/src/store/hooks';
-import { setFilters, resetFilters } from '@/src/store/slices/productSlice';
+import { setFilters, resetFilters } from '@/src/store/slices/filterSlice';
+import { availableBrands } from '@/src/store/selectors/productSelector';
 
-interface ProductFilterSidebarProps {
-  // filters: FilterState;
-  // setFilters: React.Dispatch<React.SetStateAction<FilterState>>;
-  // resetFilters: () => void;
-  availableBrands: string[];
-}
 
-export const ProductFilterSidebar: React.FC<ProductFilterSidebarProps> = ({
-  // filters,
-  // setFilters,
-  // resetFilters,
-  availableBrands,
+
+export const ProductFilterSidebar: React.FC = ({
 }) => {
   const [brandSearch, setBrandSearch] = useState('');
-  const filters = useAppSelector(state => state.product.filters);
+  const filters = useAppSelector(state => state.filter.filters);
   const dispatch = useAppDispatch();
-
-  const filteredBrandsList = availableBrands.filter(b =>
+  
+  const availableBrand = useAppSelector(availableBrands);
+  const filteredBrandsList = availableBrand.filter(b =>
     b.toLowerCase().includes(brandSearch.toLowerCase())
   );
 

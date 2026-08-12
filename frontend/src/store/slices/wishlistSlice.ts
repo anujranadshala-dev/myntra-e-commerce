@@ -3,11 +3,12 @@ import {createSlice, PayloadAction} from '@reduxjs/toolkit';
 interface WishlistState {
     itemIds: string[];
     isWishlistOpen: boolean;
+
 }
 
 const initialState: WishlistState = {
     itemIds: [],
-    isWishlistOpen: false
+    isWishlistOpen: false,
 };
 
 const wishlistSlice = createSlice({

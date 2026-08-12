@@ -1,26 +1,37 @@
 import React, { useState } from 'react';
 import { Heart, Star, ShoppingBag, Check } from 'lucide-react';
 import { Product } from '../../types';
+import { useAppDispatch, useAppSelector } from '@/src/store/hooks';
+import { toggleWishList } from '@/src/store/slices/wishlistSlice';
 
 interface ProductCardProps {
   product: Product;
   onQuickView: (product: Product) => void;
-  isWishlisted?: boolean;
-  onToggleWishlist?: (product: Product) => void;
   onAddToCart?: (product: Product, size: string) => void;
 }
 
 export const ProductCard: React.FC<ProductCardProps> = ({
   product,
   onQuickView,
-  isWishlisted = false,
-  onToggleWishlist,
   onAddToCart,
 }) => {
   const [currentImgIndex, setCurrentImgIndex] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
   const [selectedSize, setSelectedSize] = useState<string>(product.sizes[0] || 'M');
   const [addedSuccess, setAddedSuccess] = useState(false);
+
+  const wishlistIds = useAppSelector(state => state.wishlist.itemIds);
+  const isWishlisted = wishlistIds.includes(product.id);
+  const user = useAppSelector(state => state.auth.user);
+  const dispatch = useAppDispatch();
+
+     const handleToggleWishlist = (product: Product) => {
+      if (!user) {
+        return;
+      }
+      dispatch(toggleWishList(product.id));
+    };
+
 
   const handleQuickAdd = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -55,7 +66,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         <button
           onClick={(e) => {
             e.stopPropagation();
-            onToggleWishlist?.(product);
+            handleToggleWishlist?.(product);
           }}
           className={`absolute top-3 right-3 w-8 h-8 flex items-center justify-center transition-all shadow-xs ${
             isWishlisted
@@ -157,4 +168,3 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     </div>
   );
 };
-

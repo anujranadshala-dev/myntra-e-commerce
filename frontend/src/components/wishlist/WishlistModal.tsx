@@ -4,26 +4,18 @@ import { Heart, X, Trash2, ShoppingBag, Star, ArrowRight } from 'lucide-react';
 
 import { useAppSelector, useAppDispatch } from '../../store/hooks';
 import { setIsWishlistOpen, toggleWishList } from '../../store/slices/wishlistSlice';
+import { wishlistProducts } from '@/src/store/selectors/wishlistSelector';
 
 
 interface WishlistModalProps {
-  // isOpen: boolean;
-  // onClose: () => void;
-  onOpenCart: () => void;
-  wishlist: Product[];
-  // onRemoveFromWishlist: (productId: string) => void;
   onAddToCart: (product: Product, size: string) => void;
 }
 
 export const WishlistModal: React.FC<WishlistModalProps> = ({
-  // isOpen,
-  // onClose,
-  onOpenCart,
-  wishlist,
-  // onRemoveFromWishlist,
   onAddToCart,
 }) => {
   const isOpen = useAppSelector(state => state.wishlist.isWishlistOpen);
+  const wishlist = useAppSelector(wishlistProducts);
   const dispatch = useAppDispatch();
 
 
@@ -32,10 +24,7 @@ export const WishlistModal: React.FC<WishlistModalProps> = ({
   const handleMoveToBag = (product: Product) => {
     const defaultSize = product.sizes[0] || 'M';
     onAddToCart(product, defaultSize);
-    // onRemoveFromWishlist(product.id);
     dispatch(toggleWishList(product.id));
-    // onClose();
-    // onOpenCart();
   };
 
 

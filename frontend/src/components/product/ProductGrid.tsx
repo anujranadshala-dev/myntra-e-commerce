@@ -3,33 +3,23 @@ import { ProductCard } from './ProductCard';
 import { Product, FilterState } from '../../types';
 import { ArrowUpDown, X, PackageX } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '@/src/store/hooks';
-import { resetFilters, setFilters } from '@/src/store/slices/productSlice';
+import { resetFilters, setFilters } from '@/src/store/slices/filterSlice';
 
 interface ProductGridProps {
   products: Product[];
   loading?: boolean;
-  // filters: FilterState;
-  // setFilters: React.Dispatch<React.SetStateAction<FilterState>>;
-  // resetFilters: () => void;
   onQuickView: (product: Product) => void;
-  wishlistIds?: string[];
-  onToggleWishlist?: (product: Product) => void;
   onAddToCart?: (product: Product, size: string) => void;
 }
 
 export const ProductGrid: React.FC<ProductGridProps> = ({
   products,
   loading = false,
-  // filters,
-  // setFilters,
-  // resetFilters,
   onQuickView,
-  wishlistIds = [],
-  onToggleWishlist,
   onAddToCart,
 }) => {
 
-    const filters = useAppSelector(state => state.product.filters);
+    const filters = useAppSelector(state => state.filter.filters);
     const dispatch = useAppDispatch();
 
   const removeBrandChip = (brand: string) => {
@@ -154,8 +144,6 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
               key={product.id}
               product={product}
               onQuickView={onQuickView}
-              isWishlisted={wishlistIds.includes(product.id)}
-              onToggleWishlist={onToggleWishlist}
               onAddToCart={onAddToCart}
             />
           ))}

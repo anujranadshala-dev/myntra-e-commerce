@@ -1,32 +1,38 @@
 import React, { useState } from 'react';
 import { Product } from '../../types';
 import { X, Heart, ShoppingBag, Star, Truck, ShieldCheck, RefreshCw, CheckCircle2, MapPin, Ruler } from 'lucide-react';
+import { toggleWishList } from '@/src/store/slices/wishlistSlice';
+import { useAppDispatch, useAppSelector } from '@/src/store/hooks';
+import { setSelectedProductPDP } from '@/src/store/slices/productSlice';
 
 interface ProductDetailModalProps {
-  product: Product | null;
-  onClose: () => void;
+  product: Product;
   onOpenCart: () => void;
-  isWishlisted?: boolean;
-  onToggleWishlist?: (product: Product) => void;
   onAddToCart?: (product: Product, size: string) => void;
 }
 
 export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   product,
-  onClose,
   onOpenCart,
-  isWishlisted = false,
-  onToggleWishlist,
   onAddToCart,
 }) => {
-  if (!product) return null;
-
   const [activeImage, setActiveImage] = useState(product.images[0] || '');
   const [selectedSize, setSelectedSize] = useState<string>(product.sizes[0] || 'M');
   const [pincode, setPincode] = useState('560001');
   const [pincodeStatus, setPincodeStatus] = useState<string | null>('Express Delivery Available!');
   const [showSizeGuide, setShowSizeGuide] = useState(false);
   const [addedSuccess, setAddedSuccess] = useState(false);
+
+  const user = useAppSelector(state => state.auth.user);
+  const isWishlisted = useAppSelector(state => state.wishlist.itemIds.includes(product.id));
+  const dispatch = useAppDispatch();
+
+  const handleToggleWishlist = (product: Product) => {
+    if (!user) {
+      return;
+    }
+    dispatch(toggleWishList(product.id));
+  };
 
   const handlePincodeCheck = () => {
     if (pincode.trim().length === 6) {
@@ -41,7 +47,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     setAddedSuccess(true);
     setTimeout(() => {
       setAddedSuccess(false);
-      onClose();
+      dispatch(setSelectedProductPDP(null)); // Close the modal by resetting the selected product
       onOpenCart();
     }, 800);
   };
@@ -49,10 +55,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200 overflow-y-auto">
       <div className="bg-white rounded-2xl max-w-4xl w-full my-8 overflow-hidden shadow-2xl border border-gray-100 relative text-gray-900 font-sans max-h-[90vh] flex flex-col md:flex-row">
-        
+
         {/* Close Modal Button */}
         <button
-          onClick={onClose}
+          onClick={() => dispatch(setSelectedProductPDP(null))}
           className="absolute top-4 right-4 z-20 w-9 h-9 bg-white/80 hover:bg-white rounded-full flex items-center justify-center shadow-md text-gray-600 hover:text-gray-900 transition-all"
         >
           <X className="w-5 h-5" />
@@ -81,9 +87,8 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 <button
                   key={idx}
                   onClick={() => setActiveImage(img)}
-                  className={`w-16 h-20 rounded-lg overflow-hidden border-2 transition-all ${
-                    activeImage === img ? 'border-rose-600 ring-2 ring-rose-200' : 'border-gray-200 opacity-70 hover:opacity-100'
-                  }`}
+                  className={`w-16 h-20 rounded-lg overflow-hidden border-2 transition-all ${activeImage === img ? 'border-rose-600 ring-2 ring-rose-200' : 'border-gray-200 opacity-70 hover:opacity-100'
+                    }`}
                 >
                   <img src={img} alt="Thumbnail" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
                 </button>
@@ -97,7 +102,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           <div>
             <h2 className="text-xl font-extrabold text-gray-900 uppercase tracking-tight">{product.brand}</h2>
             <p className="text-sm font-medium text-gray-500 mt-1">{product.title}</p>
-            
+
             {/* Rating */}
             <div className="mt-3 flex items-center gap-2">
               <span className="bg-emerald-50 text-emerald-800 font-extrabold text-xs px-2.5 py-1 rounded-md border border-emerald-200 flex items-center gap-1">
@@ -140,11 +145,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 <button
                   key={size}
                   onClick={() => setSelectedSize(size)}
-                  className={`w-12 h-12 rounded-xl text-xs font-bold border-2 transition-all cursor-pointer ${
-                    selectedSize === size
+                  className={`w-12 h-12 rounded-xl text-xs font-bold border-2 transition-all cursor-pointer ${selectedSize === size
                       ? 'border-rose-600 bg-rose-50 text-rose-600 shadow-sm'
                       : 'border-gray-200 text-gray-700 hover:border-gray-400'
-                  }`}
+                    }`}
                 >
                   {size}
                 </button>
@@ -170,11 +174,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             <button
               onClick={handleAdd}
               disabled={addedSuccess}
-              className={`flex-1 py-3.5 rounded-xl font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer ${
-                addedSuccess
+              className={`flex-1 py-3.5 rounded-xl font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer ${addedSuccess
                   ? 'bg-emerald-600 text-white'
                   : 'bg-rose-600 text-white hover:bg-rose-700'
-              }`}
+                }`}
             >
               {addedSuccess ? (
                 <>
@@ -188,12 +191,11 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             </button>
 
             <button
-              onClick={() => onToggleWishlist?.(product)}
-              className={`px-5 py-3.5 rounded-xl border-2 font-extrabold text-xs uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer ${
-                isWishlisted
+              onClick={() => handleToggleWishlist?.(product)}
+              className={`px-5 py-3.5 rounded-xl border-2 font-extrabold text-xs uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer ${isWishlisted
                   ? 'border-rose-500 bg-rose-50 text-rose-600'
                   : 'border-gray-200 text-gray-800 hover:border-rose-500 hover:text-rose-600'
-              }`}
+                }`}
             >
               <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-current text-rose-600' : ''}`} />
               <span>{isWishlisted ? 'Saved' : 'Wishlist'}</span>
