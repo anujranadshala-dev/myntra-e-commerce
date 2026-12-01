@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { ChevronLeft, ChevronRight, ArrowRight } from 'lucide-react';
-import { Category } from '../../types';
+import { Category } from '@/types';
 
 interface HeroBannerProps {
   onSelectCategory?: (category: Category) => void;

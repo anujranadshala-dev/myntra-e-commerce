@@ -1,101 +1,97 @@
 import React from 'react';
+import { ArrowUpDown, X, PackageX, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { ProductCard } from './ProductCard';
-import { Product, FilterState } from '../../types';
-import { ArrowUpDown, X, PackageX } from 'lucide-react';
-import { useAppDispatch, useAppSelector } from '@/src/store/hooks';
-import { resetFilters, setFilters } from '@/src/store/slices/filterSlice';
+import { SortOption } from '@/types';
+import { SORT_OPTIONS, PRICE_SLIDER } from '@/constants/catalog';
+import { useAppDispatch, useAppSelector } from '@/store/hooks';
+import { resetFilters, setFilters, setPage, toggleBrand } from '@/store/slices/filterSlice';
+import { useProductListing } from '@/hooks/useProductListing';
+import { getApiError } from '@/api/baseApi';
+import { formatPrice } from '@/utils/format';
 
-interface ProductGridProps {
-  products: Product[];
-  loading?: boolean;
-  onQuickView: (product: Product) => void;
-  onAddToCart?: (product: Product, size: string) => void;
-}
 
-export const ProductGrid: React.FC<ProductGridProps> = ({
-  products,
-  loading = false,
-  onQuickView,
-  onAddToCart,
-}) => {
+const Chip: React.FC<{ label: string; onRemove: () => void }> = ({ label, onRemove }) => (
+  <span className="bg-rose-50 text-rose-700 font-bold px-2.5 py-1 rounded-full border border-rose-200 flex items-center gap-1">
+    {label}
+    <button onClick={onRemove} aria-label={`Remove filter ${label}`} className="cursor-pointer">
+      <X className="w-3 h-3" />
+    </button>
+  </span>
+);
 
-    const filters = useAppSelector(state => state.filter.filters);
-    const dispatch = useAppDispatch();
+export const ProductGrid: React.FC = () => {
+  const dispatch = useAppDispatch();
+  const filters = useAppSelector(state => state.filter.filters);
+  const { data, isLoading, isFetching, isError, error, refetch } = useProductListing();
+  const products = data?.items ?? [];
+  const meta = data?.meta;
+  const priceFiltered = filters.maxPrice < PRICE_SLIDER.max;
+  const hasActiveFilters =
+    !!filters.search || filters.category !== 'All' || filters.brands.length > 0 || filters.discountMin > 0 || filters.minRating > 0;
 
-  const removeBrandChip = (brand: string) => {
-    dispatch(setFilters({ ...filters, brands: filters.brands.filter(b => b !== brand) }));
+  const goToPage = (page: number) => {
+    dispatch(setPage(page));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
-    <div className="flex-1 space-y-6">
-      
+    <section className="flex-1 space-y-6" aria-label="Products">
       {/* Sorting & Filter Summary Header */}
       <div className="bg-white border border-gray-100 rounded-xl p-4 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-sm font-extrabold text-gray-900 uppercase tracking-wider">
             {filters.category === 'All' ? 'All Products' : filters.category}
-            <span className="ml-2 text-xs font-normal text-gray-500 font-sans">
-              ({products.length} items found)
+            <span className="ml-2 text-xs font-normal text-gray-500 font-sans" aria-live="polite">
+              {meta ? `(${meta.total.toLocaleString('en-IN')} items)` : ''}
             </span>
           </h2>
-          {filters.searchQuery && (
+          {filters.search && (
             <p className="text-xs text-gray-500 mt-0.5">
-              Showing results for "<span className="font-semibold text-rose-600">{filters.searchQuery}</span>"
+              Showing results for "<span className="font-semibold text-rose-600">{filters.search}</span>"
             </p>
           )}
         </div>
 
-        {/* Sort By Dropdown */}
-        <div className="flex items-center gap-2 self-end sm:self-auto">
-          <ArrowUpDown className="w-3.5 h-3.5 text-gray-500" />
+        <label className="flex items-center gap-2 self-end sm:self-auto">
+          <ArrowUpDown className="w-3.5 h-3.5 text-gray-500" aria-hidden="true" />
           <span className="text-xs font-bold text-gray-500 uppercase">Sort By:</span>
           <select
             value={filters.sortBy}
-            onChange={e => dispatch(setFilters({ ...filters, sortBy: e.target.value as any }))}
+            onChange={e => dispatch(setFilters({ sortBy: e.target.value as SortOption }))}
             className="bg-gray-50 border border-gray-200 text-xs font-bold text-gray-800 rounded-md px-3 py-1.5 focus:outline-none focus:border-rose-400 cursor-pointer"
           >
-            <option value="popularity">Popularity</option>
-            <option value="price-low-high">Price: Low to High</option>
-            <option value="price-high-low">Price: High to Low</option>
-            <option value="discount">Better Discount</option>
-            <option value="newest">New Arrivals</option>
+            {SORT_OPTIONS.map(o => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
           </select>
-        </div>
+        </label>
       </div>
 
       {/* Active Filter Chips */}
-      {(filters.brands.length > 0 || filters.category !== 'All' || filters.discountMin > 0 || filters.minRating > 0) && (
+      {(hasActiveFilters || priceFiltered) && (
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="text-gray-400 font-bold uppercase text-[10px]">Active Filters:</span>
-          
+          {filters.search && <Chip label={`"${filters.search}"`} onRemove={() => dispatch(setFilters({ search: '' }))} />}
           {filters.category !== 'All' && (
-            <span className="bg-rose-50 text-rose-700 font-bold px-2.5 py-1 rounded-full border border-rose-200 flex items-center gap-1">
-              Category: {filters.category}
-              <X className="w-3 h-3 cursor-pointer" onClick={() => dispatch(setFilters({ ...filters, category: 'All' }))} />
-            </span>
+            <Chip label={`Category: ${filters.category}`} onRemove={() => dispatch(setFilters({ category: 'All' }))} />
           )}
-
           {filters.brands.map(b => (
-            <span key={b} className="bg-rose-50 text-rose-700 font-bold px-2.5 py-1 rounded-full border border-rose-200 flex items-center gap-1">
-              {b}
-              <X className="w-3 h-3 cursor-pointer" onClick={() => removeBrandChip(b)} />
-            </span>
+            <Chip key={b} label={b} onRemove={() => dispatch(toggleBrand(b))} />
           ))}
-
+          {priceFiltered && (
+            <Chip
+              label={`Under ${formatPrice(filters.maxPrice)}`}
+              onRemove={() => dispatch(setFilters({ maxPrice: PRICE_SLIDER.max }))}
+            />
+          )}
           {filters.discountMin > 0 && (
-            <span className="bg-rose-50 text-rose-700 font-bold px-2.5 py-1 rounded-full border border-rose-200 flex items-center gap-1">
-              {filters.discountMin}%+ Discount
-              <X className="w-3 h-3 cursor-pointer" onClick={() => dispatch(setFilters({ ...filters, discountMin: 0 }))} />
-            </span>
+            <Chip label={`${filters.discountMin}%+ Discount`} onRemove={() => dispatch(setFilters({ discountMin: 0 }))} />
           )}
-
           {filters.minRating > 0 && (
-            <span className="bg-rose-50 text-rose-700 font-bold px-2.5 py-1 rounded-full border border-rose-200 flex items-center gap-1">
-              {filters.minRating}★ & above
-              <X className="w-3 h-3 cursor-pointer" onClick={() => dispatch(setFilters({ ...filters, minRating: 0 }))} />
-            </span>
+            <Chip label={`${filters.minRating}★ & above`} onRemove={() => dispatch(setFilters({ minRating: 0 }))} />
           )}
-
           <button
             onClick={() => dispatch(resetFilters())}
             className="text-[11px] font-bold text-gray-500 hover:text-rose-600 underline ml-2 cursor-pointer"
@@ -105,29 +101,39 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
         </div>
       )}
 
-      {/* Loading Skeletons */}
-      {loading ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
-          {[1, 2, 3, 4, 5, 6, 7, 8].map(n => (
+      {isError ? (
+        <div role="alert" className="bg-white border border-rose-100 rounded-xl p-12 text-center space-y-4 shadow-sm">
+          <h3 className="text-lg font-extrabold text-gray-900">Couldn't load products</h3>
+          <p className="text-xs text-gray-500">{getApiError(error).message}</p>
+          <button
+            onClick={() => refetch()}
+            className="inline-flex items-center gap-2 bg-rose-600 text-white font-bold text-xs uppercase tracking-wider px-6 py-2.5 rounded-lg shadow-md hover:bg-rose-700 cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" /> Retry
+          </button>
+        </div>
+      ) : isLoading ? (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6" aria-busy="true">
+          {Array.from({ length: 8 }, (_, n) => (
             <div key={n} className="bg-white border border-gray-100 rounded-xl overflow-hidden shadow-sm animate-pulse">
-              <div className="aspect-[3/4] bg-gray-200"></div>
+              <div className="aspect-[3/4] bg-gray-200" />
               <div className="p-3 space-y-2">
-                <div className="h-4 bg-gray-200 rounded w-1/2"></div>
-                <div className="h-3 bg-gray-200 rounded w-3/4"></div>
-                <div className="h-4 bg-gray-200 rounded w-1/3"></div>
+                <div className="h-4 bg-gray-200 rounded w-1/2" />
+                <div className="h-3 bg-gray-200 rounded w-3/4" />
+                <div className="h-4 bg-gray-200 rounded w-1/3" />
               </div>
             </div>
           ))}
         </div>
       ) : products.length === 0 ? (
-        /* Empty State */
         <div className="bg-white border border-gray-100 rounded-xl p-12 text-center space-y-4 shadow-sm">
           <div className="w-16 h-16 bg-rose-50 rounded-full flex items-center justify-center text-rose-500 mx-auto">
-            <PackageX className="w-8 h-8" />
+            <PackageX className="w-8 h-8" aria-hidden="true" />
           </div>
           <h3 className="text-lg font-extrabold text-gray-900">No products match your filters</h3>
           <p className="text-xs text-gray-500 max-w-sm mx-auto">
-            Try resetting your price range, clearing brand filters, or searching for broader terms like "shirt", "jeans", or "nike".
+            Try widening your price range, clearing brand filters, or searching for broader terms like "shirt",
+            "jeans", or "nike".
           </p>
           <button
             onClick={() => dispatch(resetFilters())}
@@ -137,19 +143,40 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
           </button>
         </div>
       ) : (
-        /* Products Grid */
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
-          {products.map(product => (
-            <ProductCard
-              key={product.id}
-              product={product}
-              onQuickView={onQuickView}
-              onAddToCart={onAddToCart}
-            />
-          ))}
-        </div>
-      )}
+        <>
+          {/* Keep showing the previous results while the next page/filter loads (no layout jump). */}
+          <div
+            className={`grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6 transition-opacity ${isFetching ? 'opacity-60' : ''}`}
+            aria-busy={isFetching}
+          >
+            {products.map(product => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+          </div>
 
-    </div>
+          {meta && meta.totalPages > 1 && (
+            <nav aria-label="Pagination" className="flex items-center justify-center gap-3 pt-2">
+              <button
+                onClick={() => goToPage(meta.page - 1)}
+                disabled={meta.page <= 1 || isFetching}
+                className="flex items-center gap-1 px-4 py-2 bg-white border border-gray-200 rounded-lg text-xs font-bold disabled:opacity-40 hover:border-gray-400 cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" aria-hidden="true" /> Previous
+              </button>
+              <span className="text-xs font-bold text-gray-600" aria-current="page">
+                Page {meta.page} of {meta.totalPages}
+              </span>
+              <button
+                onClick={() => goToPage(meta.page + 1)}
+                disabled={meta.page >= meta.totalPages || isFetching}
+                className="flex items-center gap-1 px-4 py-2 bg-white border border-gray-200 rounded-lg text-xs font-bold disabled:opacity-40 hover:border-gray-400 cursor-pointer"
+              >
+                Next <ChevronRight className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </nav>
+          )}
+        </>
+      )}
+    </section>
   );
 };

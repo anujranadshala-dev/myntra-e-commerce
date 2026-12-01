@@ -1,0 +1,39 @@
+import { Schema, model, type HydratedDocument, type InferSchemaType } from 'mongoose';
+import { jsonTransform } from '../../lib/serialize.js';
+
+export const ROLES = ['user', 'seller', 'admin'] as const;
+export type Role = (typeof ROLES)[number];
+
+const addressSchema = new Schema(
+  {
+    name: { type: String, required: true, trim: true, maxlength: 80 },
+    mobile: { type: String, required: true, match: /^[6-9]\d{9}$/ },
+    pincode: { type: String, required: true, match: /^[1-9]\d{5}$/ },
+    address: { type: String, required: true, trim: true, maxlength: 200 },
+    locality: { type: String, trim: true, maxlength: 100, default: '' },
+    city: { type: String, required: true, trim: true, maxlength: 60 },
+    state: { type: String, required: true, trim: true, maxlength: 60 },
+    type: { type: String, enum: ['Home', 'Office', 'Other'], default: 'Home' },
+    isDefault: { type: Boolean, default: false },
+  },
+  { _id: true },
+);
+
+const userSchema = new Schema(
+  {
+    name: { type: String, required: true, trim: true, maxlength: 80 },
+    // `unique` creates a unique index. That index (not an app-level "find first") is what makes
+    // duplicate sign-ups impossible, even when two requests race.
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true, maxlength: 254 },
+    // select:false means the hash is never loaded unless a query asks for it explicitly with .select('+passwordHash').
+    passwordHash: { type: String, required: true, select: false },
+    role: { type: String, enum: ROLES, default: 'user' },
+    addresses: { type: [addressSchema], default: [] },
+    lastLoginAt: { type: Date },
+  },
+  { timestamps: true, toJSON: jsonTransform },
+);
+
+export type UserAttrs = InferSchemaType<typeof userSchema>;
+export type UserDocument = HydratedDocument<UserAttrs>;
+export const User = model('User', userSchema);

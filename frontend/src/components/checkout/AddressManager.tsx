@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Address } from '../../types';
-import { Plus, Check, MapPin, Building, Home, Trash2 } from 'lucide-react';
+import { Address } from '@/types';
+import { Plus, Check, Trash2 } from 'lucide-react';
 
 interface AddressManagerProps {
   addresses: Address[];
@@ -32,7 +32,7 @@ export const AddressManager: React.FC<AddressManagerProps> = ({
     if (!formData.name || !formData.mobile || !formData.address) return;
 
     const newAddr: Address = {
-      id: `addr-${Date.now()}`,
+      id: `addr-${crypto.randomUUID()}`,
       name: formData.name!,
       mobile: formData.mobile!,
       pincode: formData.pincode || '560001',
@@ -40,7 +40,7 @@ export const AddressManager: React.FC<AddressManagerProps> = ({
       locality: formData.locality || '',
       city: formData.city || 'Bengaluru',
       state: formData.state || 'Karnataka',
-      type: formData.type as any || 'Home',
+      type: formData.type ?? 'Home',
       isDefault: addresses.length === 0,
     };
 
@@ -156,13 +156,13 @@ export const AddressManager: React.FC<AddressManagerProps> = ({
           />
           <div className="flex items-center gap-3">
             <span className="text-xs font-bold text-gray-700">Type:</span>
-            {['Home', 'Office', 'Other'].map(type => (
+            {(['Home', 'Office', 'Other'] as const).map(type => (
               <label key={type} className="flex items-center gap-1 text-xs font-medium cursor-pointer">
                 <input
                   type="radio"
                   name="addrType"
                   checked={formData.type === type}
-                  onChange={() => setFormData({ ...formData, type: type as any })}
+                  onChange={() => setFormData({ ...formData, type })}
                   className="text-rose-600 focus:ring-rose-500"
                 />
                 <span>{type}</span>

@@ -1,74 +1,122 @@
 import React, { useState } from 'react';
-import { Product, Order, Category } from '../../types';
-import { ShieldCheck, Plus, Edit2, Trash2, Package, DollarSign, Users, X, Check } from 'lucide-react';
+import { useNavigate } from 'react-router';
+import { ShieldCheck, Plus, Edit2, Trash2, X, Loader2 } from 'lucide-react';
+import { Category, OrderStatus, Product, ProductInput } from '@/types';
+import { CATEGORIES } from '@/constants/catalog';
+import { Modal } from '@/components/ui/Modal';
+import { useAppDispatch, useAppSelector } from '@/store/hooks';
+import { updateOrderStatus } from '@/store/slices/orderSlice';
+import {
+  useCreateProductMutation,
+  useDeleteProductMutation,
+  useGetMyProductsQuery,
+  useUpdateProductMutation,
+} from '@/api/productsApi';
+import { getApiError } from '@/api/baseApi';
+import { formatPrice } from '@/utils/format';
 
-interface AdminDashboardProps {
-  isOpen: boolean;
-  onClose: () => void;
-  products: Product[];
-  onAddProduct?: (p: Partial<Product>) => void;
-  onUpdateProduct?: (p: Partial<Product>) => void;
-  onDeleteProduct?: (id: string) => void;
-}
+const ORDER_STATUSES: OrderStatus[] = ['Placed', 'Processing', 'Shipped', 'Out for Delivery', 'Delivered', 'Cancelled'];
 
+type EditableProduct = Partial<Product> & { imageUrl?: string };
 
-export const AdminDashboard: React.FC<AdminDashboardProps> = ({
-  isOpen,
-  onClose,
-  products,
-  onAddProduct,
-  onUpdateProduct,
-  onDeleteProduct,
-}) => {
-  if (!isOpen) return null;
+const NEW_PRODUCT_TEMPLATE: EditableProduct = {
+  title: '',
+  brand: '',
+  category: 'Men',
+  price: 999,
+  originalPrice: 1999,
+  sizes: ['S', 'M', 'L', 'XL'],
+  stock: 50,
+  imageUrl: '',
+};
+
+/**
+ * Seller/admin dashboard (route: /admin, guarded by <RequireAuth sellerOnly>).
+ * Products: real API (sellers see their own, admins see all; ownership is enforced server-side).
+ * Orders/stats: still local until the orders API (Phase 3) and aggregation stats (Phase 4).
+ */
+export const AdminDashboard: React.FC = () => {
+  const dispatch = useAppDispatch();
+  const navigate = useNavigate();
+  const { data, isLoading: productsLoading } = useGetMyProductsQuery();
+  const products = data?.items ?? [];
+  const totalProducts = data?.meta.total ?? 0;
+  const orders = useAppSelector(state => state.order.orders);
+
+  const [createProduct, createState] = useCreateProductMutation();
+  const [updateProduct, updateState] = useUpdateProductMutation();
+  const [deleteProduct] = useDeleteProductMutation();
+  const saving = createState.isLoading || updateState.isLoading;
 
   const [activeTab, setActiveTab] = useState<'overview' | 'products' | 'orders'>('overview');
-  const [orders, setOrders] = useState<Order[]>([]);
+  const [editingProduct, setEditingProduct] = useState<EditableProduct | null>(null);
+  const [formError, setFormError] = useState('');
 
-  // Product CRUD Modal state
-  const [editingProduct, setEditingProduct] = useState<Partial<Product> | null>(null);
-  const [showProductModal, setShowProductModal] = useState(false);
-
-  const handleUpdateOrderStatus = (orderId: string, status: string) => {
-    setOrders(prev =>
-      prev.map(o => (o.id === orderId ? { ...o, orderStatus: status as any } : o))
-    );
+  const onClose = () => navigate('/');
+  const openNewProduct = () => {
+    setFormError('');
+    setEditingProduct(NEW_PRODUCT_TEMPLATE);
   };
+  const closeProductForm = () => setEditingProduct(null);
 
-  const handleSaveProduct = (e: React.FormEvent) => {
+  const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingProduct?.title) return;
+    if (!editingProduct) return;
+    const { title, brand, price = 0 } = editingProduct;
+    const originalPrice = editingProduct.originalPrice || price;
+    // Quick client-side checks for instant feedback. The API re-validates everything.
+    if (!title?.trim() || !brand?.trim()) return setFormError('Title and brand are required.');
+    if (originalPrice < price) return setFormError('Original price (MRP) cannot be lower than the selling price.');
 
-    if (editingProduct.id) {
-      onUpdateProduct?.(editingProduct);
-    } else {
-      onAddProduct?.(editingProduct);
+    const images = editingProduct.imageUrl?.trim()
+      ? [editingProduct.imageUrl.trim(), ...(editingProduct.images ?? []).slice(1)]
+      : (editingProduct.images ?? []);
+
+    const body: ProductInput = {
+      title: title.trim(),
+      brand: brand.trim(),
+      category: editingProduct.category ?? 'Men',
+      images,
+      price,
+      originalPrice,
+      description: editingProduct.description ?? '',
+      sizes: editingProduct.sizes,
+      stock: editingProduct.stock,
+    };
+
+    try {
+      if (editingProduct.id) await updateProduct({ id: editingProduct.id, ...body }).unwrap();
+      else await createProduct(body).unwrap();
+      closeProductForm();
+    } catch (err) {
+      const apiError = getApiError(err);
+      setFormError(apiError.details?.map(d => `${d.path.replace(/^body./, '')}: ${d.message}`).join(' · ') || apiError.message);
     }
-    setShowProductModal(false);
-    setEditingProduct(null);
   };
 
-  const handleDeleteProduct = (prodId: string) => {
+  const handleDeleteProduct = async (prodId: string) => {
     if (!confirm('Are you sure you want to delete this product?')) return;
-    onDeleteProduct?.(prodId);
+    try {
+      await deleteProduct(prodId).unwrap();
+    } catch (err) {
+      alert(getApiError(err).message);
+    }
   };
 
-  const totalRevenue = orders.reduce((sum, o) => sum + o.totalAmount, 0);
+  const totalRevenue = orders.filter(o => o.orderStatus !== 'Cancelled').reduce((sum, o) => sum + o.totalAmount, 0);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200 overflow-y-auto font-sans">
-      <div className="bg-white rounded-2xl max-w-5xl w-full my-8 overflow-hidden shadow-2xl border border-gray-100 relative text-gray-900 max-h-[90vh] flex flex-col">
-        
+    <Modal onClose={onClose} title="Admin dashboard" maxWidth="max-w-5xl" className="max-h-[90vh] flex flex-col">
         {/* Header */}
-        <div className="p-4 sm:p-6 border-b border-gray-100 flex items-center justify-between bg-amber-500 text-white sticky top-0 z-20">
+        <div className="p-4 sm:p-6 border-b border-gray-100 flex items-center justify-between bg-amber-500 text-white">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="w-6 h-6" />
+            <ShieldCheck className="w-6 h-6" aria-hidden="true" />
             <div>
-              <h2 className="text-base font-extrabold uppercase tracking-tight">Admin Management Dashboard</h2>
-              <p className="text-[11px] font-semibold text-amber-100">Full control over Catalog, Inventory & Orders</p>
+              <p className="text-base font-extrabold uppercase tracking-tight">Admin Management Dashboard</p>
+              <p className="text-[11px] font-semibold text-amber-100">Catalog, Inventory & Orders</p>
             </div>
           </div>
-          <button onClick={onClose} className="p-1 text-white/80 hover:text-white rounded-lg">
+          <button onClick={onClose} aria-label="Close dashboard" className="p-1 text-white/80 hover:text-white rounded-lg">
             <X className="w-6 h-6" />
           </button>
         </div>
@@ -89,7 +137,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               activeTab === 'products' ? 'border-amber-600 text-amber-900 bg-white' : 'border-transparent text-gray-500'
             }`}
           >
-            Products & Inventory ({products.length})
+            Products & Inventory ({totalProducts})
           </button>
           <button
             onClick={() => setActiveTab('orders')}
@@ -110,7 +158,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="bg-rose-50 border border-rose-100 p-4 rounded-xl">
                   <span className="text-[10px] font-extrabold uppercase text-rose-500 block">Total Sales Revenue</span>
-                  <p className="text-2xl font-black text-rose-700 mt-1">₹{totalRevenue}</p>
+                  <p className="text-2xl font-black text-rose-700 mt-1">{formatPrice(totalRevenue)}</p>
                 </div>
                 <div className="bg-blue-50 border border-blue-100 p-4 rounded-xl">
                   <span className="text-[10px] font-extrabold uppercase text-blue-500 block">Total Orders</span>
@@ -118,7 +166,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
                 <div className="bg-emerald-50 border border-emerald-100 p-4 rounded-xl">
                   <span className="text-[10px] font-extrabold uppercase text-emerald-500 block">Active Products</span>
-                  <p className="text-2xl font-black text-emerald-700 mt-1">{products.length}</p>
+                  <p className="text-2xl font-black text-emerald-700 mt-1">{totalProducts}</p>
                 </div>
                 <div className="bg-amber-50 border border-amber-100 p-4 rounded-xl">
                   <span className="text-[10px] font-extrabold uppercase text-amber-500 block">Top Brands</span>
@@ -130,18 +178,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <h3 className="text-xs font-extrabold uppercase text-gray-900 mb-2">Quick Admin Actions</h3>
                 <div className="flex gap-3">
                   <button
-                    onClick={() => {
-                      setEditingProduct({
-                        title: '',
-                        brand: 'Roadster',
-                        category: 'Men',
-                        price: 999,
-                        originalPrice: 1999,
-                        sizes: ['S', 'M', 'L', 'XL'],
-                        stock: 50,
-                      });
-                      setShowProductModal(true);
-                    }}
+                    onClick={openNewProduct}
                     className="px-4 py-2 bg-amber-600 text-white font-bold text-xs uppercase rounded-lg shadow hover:bg-amber-700 cursor-pointer flex items-center gap-1.5"
                   >
                     <Plus className="w-4 h-4" /> Add New Product
@@ -157,18 +194,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <div className="flex justify-between items-center">
                 <h3 className="text-xs font-extrabold uppercase text-gray-900">Product Inventory List</h3>
                 <button
-                  onClick={() => {
-                    setEditingProduct({
-                      title: '',
-                      brand: 'Roadster',
-                      category: 'Men',
-                      price: 999,
-                      originalPrice: 1999,
-                      sizes: ['S', 'M', 'L', 'XL'],
-                      stock: 50,
-                    });
-                    setShowProductModal(true);
-                  }}
+                  onClick={openNewProduct}
                   className="px-4 py-2 bg-amber-600 text-white font-bold text-xs uppercase rounded-lg shadow hover:bg-amber-700 cursor-pointer flex items-center gap-1.5"
                 >
                   <Plus className="w-4 h-4" /> Add Product
@@ -176,6 +202,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
 
               <div className="divide-y divide-gray-100 border border-gray-100 rounded-xl overflow-hidden bg-white">
+                {productsLoading && (
+                  <p className="p-4 text-gray-500 flex items-center gap-2">
+                    <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> Loading products…
+                  </p>
+                )}
+                {!productsLoading && products.length === 0 && <p className="p-4 text-gray-500">No products yet.</p>}
                 {products.map(prod => (
                   <div key={prod.id} className="p-3.5 flex items-center justify-between gap-4 text-xs hover:bg-gray-50">
                     <div className="flex items-center gap-3">
@@ -187,18 +219,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </div>
                     </div>
                     <div className="flex items-center gap-4">
-                      <span className="font-black text-gray-900">₹{prod.price}</span>
+                      <span className="font-black text-gray-900">{formatPrice(prod.price)}</span>
                       <button
                         onClick={() => {
-                          setEditingProduct(prod);
-                          setShowProductModal(true);
+                          setFormError('');
+                          setEditingProduct({ ...prod, imageUrl: prod.images[0] });
                         }}
+                        aria-label={`Edit ${prod.title}`}
                         className="p-1.5 text-blue-600 hover:bg-blue-50 rounded"
                       >
                         <Edit2 className="w-4 h-4" />
                       </button>
                       <button
                         onClick={() => handleDeleteProduct(prod.id)}
+                        aria-label={`Delete ${prod.title}`}
                         className="p-1.5 text-rose-600 hover:bg-rose-50 rounded"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -215,6 +249,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div className="space-y-4">
               <h3 className="text-xs font-extrabold uppercase text-gray-900">Order Management & Status Pushing</h3>
               <div className="space-y-4">
+                {orders.length === 0 && <p className="text-gray-500">No orders yet.</p>}
                 {orders.map(ord => (
                   <div key={ord.id} className="bg-white border border-gray-200 p-4 rounded-xl shadow-sm space-y-3 text-xs">
                     <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b pb-2">
@@ -223,18 +258,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <span className="ml-2 font-bold text-gray-500">by User ({ord.userId})</span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="font-bold text-rose-600">Total: ₹{ord.totalAmount}</span>
+                        <span className="font-bold text-rose-600">Total: {formatPrice(ord.totalAmount)}</span>
                         <select
                           value={ord.orderStatus}
-                          onChange={e => handleUpdateOrderStatus(ord.id, e.target.value)}
+                          aria-label={`Status for order ${ord.id}`}
+                          onChange={e =>
+                            dispatch(updateOrderStatus({ orderId: ord.id, status: e.target.value as OrderStatus, note: 'Updated by admin' }))
+                          }
                           className="bg-amber-100 text-amber-900 font-extrabold px-3 py-1 rounded text-xs border border-amber-300 cursor-pointer"
                         >
-                          <option value="Placed">Placed</option>
-                          <option value="Processing">Processing</option>
-                          <option value="Shipped">Shipped</option>
-                          <option value="Out for Delivery">Out for Delivery</option>
-                          <option value="Delivered">Delivered</option>
-                          <option value="Cancelled">Cancelled</option>
+                          {ORDER_STATUSES.map(st => (
+                            <option key={st} value={st}>
+                              {st}
+                            </option>
+                          ))}
                         </select>
                       </div>
                     </div>
@@ -249,12 +286,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
         </div>
 
-      </div>
 
       {/* Product Edit/Add Modal */}
-      {showProductModal && editingProduct && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in">
-          <form onSubmit={handleSaveProduct} className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl font-sans text-xs">
+      {editingProduct && (
+        <Modal onClose={closeProductForm} title={editingProduct.id ? 'Edit product' : 'Add product'} maxWidth="max-w-md">
+          <form onSubmit={handleSaveProduct} className="p-6 space-y-4 font-sans text-xs">
             <h3 className="text-sm font-extrabold uppercase text-gray-900">
               {editingProduct.id ? 'Edit Product' : 'Add New Product'}
             </h3>
@@ -263,6 +299,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               type="text"
               required
               placeholder="Title *"
+              aria-label="Title"
               value={editingProduct.title || ''}
               onChange={e => setEditingProduct({ ...editingProduct, title: e.target.value })}
               className="w-full bg-gray-50 border border-gray-200 p-2.5 rounded-lg font-medium"
@@ -272,6 +309,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               type="text"
               required
               placeholder="Brand *"
+              aria-label="Brand"
               value={editingProduct.brand || ''}
               onChange={e => setEditingProduct({ ...editingProduct, brand: e.target.value })}
               className="w-full bg-gray-50 border border-gray-200 p-2.5 rounded-lg font-medium"
@@ -282,6 +320,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 type="number"
                 required
                 placeholder="Current Price (₹) *"
+              aria-label="Selling price"
                 value={editingProduct.price || ''}
                 onChange={e => setEditingProduct({ ...editingProduct, price: Number(e.target.value) })}
                 className="bg-gray-50 border border-gray-200 p-2.5 rounded-lg font-medium"
@@ -289,6 +328,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <input
                 type="number"
                 placeholder="Original Price (₹)"
+              aria-label="Original price (MRP)"
                 value={editingProduct.originalPrice || ''}
                 onChange={e => setEditingProduct({ ...editingProduct, originalPrice: Number(e.target.value) })}
                 className="bg-gray-50 border border-gray-200 p-2.5 rounded-lg font-medium"
@@ -296,17 +336,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </div>
 
             <select
+              aria-label="Category"
               value={editingProduct.category || 'Men'}
               onChange={e => setEditingProduct({ ...editingProduct, category: e.target.value as Category })}
               className="w-full bg-gray-50 border border-gray-200 p-2.5 rounded-lg font-bold cursor-pointer"
             >
-              {['Men', 'Women', 'Kids', 'Home & Living', 'Beauty', 'Footwear'].map(c => (
+              {CATEGORIES.map(c => (
                 <option key={c} value={c}>{c}</option>
               ))}
             </select>
 
+            <input
+              type="url"
+              required
+              placeholder="Image URL (https://…) *"
+              aria-label="Image URL"
+              value={editingProduct.imageUrl || ''}
+              onChange={e => setEditingProduct({ ...editingProduct, imageUrl: e.target.value })}
+              className="w-full bg-gray-50 border border-gray-200 p-2.5 rounded-lg font-medium"
+            />
+
             <textarea
               placeholder="Product Description"
+              aria-label="Description"
               value={editingProduct.description || ''}
               onChange={e => setEditingProduct({ ...editingProduct, description: e.target.value })}
               className="w-full bg-gray-50 border border-gray-200 p-2.5 rounded-lg font-medium"
@@ -316,22 +368,28 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <div className="flex gap-2 pt-2">
               <button
                 type="submit"
-                className="flex-1 py-2.5 bg-amber-600 text-white font-extrabold uppercase rounded-lg shadow hover:bg-amber-700 cursor-pointer"
+                disabled={saving}
+                className="flex-1 py-2.5 bg-amber-600 text-white font-extrabold uppercase rounded-lg shadow hover:bg-amber-700 cursor-pointer disabled:opacity-60 flex items-center justify-center gap-2"
               >
+                {saving && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
                 Save Product
               </button>
               <button
                 type="button"
-                onClick={() => setShowProductModal(false)}
+                onClick={closeProductForm}
                 className="px-4 py-2.5 bg-gray-200 text-gray-700 font-bold uppercase rounded-lg hover:bg-gray-300 cursor-pointer"
               >
                 Cancel
               </button>
             </div>
+            {formError && (
+              <p role="alert" className="font-bold text-rose-600 bg-rose-50 p-2.5 rounded-lg border border-rose-200">
+                {formError}
+              </p>
+            )}
           </form>
-        </div>
+        </Modal>
       )}
-
-    </div>
+    </Modal>
   );
 };

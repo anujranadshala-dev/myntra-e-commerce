@@ -1,12 +1,13 @@
 import React from 'react';
-import { Order, OrderStatus } from '../../types';
-import { Check, Clock, Package, Truck, Home, Calendar } from 'lucide-react';
+import { Order, OrderStatus } from '@/types';
+import { formatDate, formatPrice } from '@/utils/format';
+import { Check, Clock, Package, Truck, Home, Calendar, type LucideIcon } from 'lucide-react';
 
 interface OrderTrackingStepperProps {
   order: Order;
 }
 
-const STAGES: { status: OrderStatus; label: string; icon: any }[] = [
+const STAGES: { status: OrderStatus; label: string; icon: LucideIcon }[] = [
   { status: 'Placed', label: 'Order Placed', icon: Clock },
   { status: 'Processing', label: 'Processing', icon: Package },
   { status: 'Shipped', label: 'Shipped', icon: Truck },
@@ -28,7 +29,7 @@ export const OrderTrackingStepper: React.FC<OrderTrackingStepperProps> = ({ orde
         </div>
         <div className="flex items-center gap-2 bg-[#f5f5f6] text-[#282c3f] px-3 py-1.5 border border-[#eaeaec] text-xs font-bold">
           <Calendar className="w-3.5 h-3.5 text-[#ff3f6c]" />
-          <span>Estimated Delivery: {order.estimatedDeliveryDate}</span>
+          <span>Estimated Delivery: {formatDate(order.estimatedDeliveryDate)}</span>
         </div>
       </div>
 
@@ -105,7 +106,7 @@ export const OrderTrackingStepper: React.FC<OrderTrackingStepperProps> = ({ orde
                   <span>Qty: {item.quantity}</span>
                 </div>
               </div>
-              <span className="font-black text-[#282c3f]">₹{item.price * item.quantity}</span>
+              <span className="font-black text-[#282c3f]">{formatPrice(item.price * item.quantity)}</span>
             </div>
           ))}
         </div>
@@ -125,7 +126,7 @@ export const OrderTrackingStepper: React.FC<OrderTrackingStepperProps> = ({ orde
           <p className="font-extrabold text-[#282c3f]">{order.paymentDetails.method}</p>
           <p className="text-emerald-700 font-extrabold">Status: {order.paymentDetails.status}</p>
           <p className="text-[#9496a2] text-[10px]">Payment ID: {order.paymentDetails.paymentId}</p>
-          <p className="text-[#ff3f6c] font-black text-sm mt-2">Total Paid: ₹{order.totalAmount}</p>
+          <p className="text-[#ff3f6c] font-black text-sm mt-2">{order.paymentDetails.status === 'Success' ? 'Total Paid' : 'Amount Payable'}: {formatPrice(order.totalAmount)}</p>
         </div>
       </div>
 

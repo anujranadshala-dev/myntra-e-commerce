@@ -12,23 +12,24 @@ export interface Address {
   type: 'Home' | 'Office' | 'Other';
 }
 
+export type Role = 'user' | 'seller' | 'admin';
+
+/** Mirrors the API's User resource (GET /auth/me). */
 export interface User {
   id: string;
   name: string;
   email: string;
-  seller: boolean;
+  role: Role;
   addresses: Address[];
-  token?: string;
   createdAt?: string;
-  wishlistIds?: string[];
-  cartItems?: CartItem[];
-  orders?: Order[];
 }
 
 export type Category = 'Men' | 'Women' | 'Kids' | 'Home & Living' | 'Beauty' | 'Footwear';
 
+/** Mirrors the API's Product resource. */
 export interface Product {
   id: string;
+  slug: string;
   title: string;
   brand: string;
   description: string;
@@ -47,9 +48,13 @@ export interface Product {
   isTrending?: boolean;
   tags?: string[];
   specifications?: Record<string, string>;
+  sellerId?: string;
   createdAt?: string;
-  userId?: string;
 }
+
+/** Body for POST/PATCH /products. Derived fields (discount, slug, rating) are computed server-side. */
+export type ProductInput = Pick<Product, 'title' | 'brand' | 'category' | 'images' | 'price' | 'originalPrice'> &
+  Partial<Pick<Product, 'description' | 'gender' | 'subCategory' | 'sizes' | 'stock' | 'tags'>>;
 
 export interface CartItem {
   id: string;
@@ -102,17 +107,33 @@ export interface Order {
   createdAt: string;
 }
 
+export type SortOption = 'relevance' | 'popularity' | 'newest' | 'price-low-high' | 'price-high-low' | 'discount' | 'rating';
+
 export interface FilterState {
+  search: string;
   category: Category | 'All';
-  subCategory: string | 'All';
+  gender: 'Men' | 'Women' | 'Unisex' | 'Kids' | 'All';
   brands: string[];
-  priceRange: [number, number];
+  maxPrice: number;
   discountMin: number;
   minRating: number;
-  sortBy: 'popularity' | 'price-low-high' | 'price-high-low' | 'newest' | 'discount' | 'relevance' | 'price-low' | 'price-high' | 'rating';
-  searchQuery: string;
-  search: string;
-  gender: string | 'All';
-  minPrice: number;
-  maxPrice: number;
+  sortBy: SortOption;
+}
+
+export interface Coupon {
+  code: string;
+  description: string;
+  type: 'flat' | 'percent';
+  value: number;
+  minOrderValue: number;
+  maxDiscount?: number;
+}
+
+export interface PriceSummary {
+  totalMRP: number;
+  discountOnMRP: number;
+  couponDiscount: number;
+  deliveryFee: number;
+  totalAmount: number;
+  itemCount: number;
 }

@@ -1,17 +1,29 @@
 import { configureStore } from '@reduxjs/toolkit';
+import { setupListeners } from '@reduxjs/toolkit/query';
+import { baseApi } from '@/api/baseApi';
+import authReducer from './slices/authSlice';
+import cartReducer from './slices/cartSlice';
+import filterReducer from './slices/filterSlice';
+import orderReducer from './slices/orderSlice';
 import wishlistReducer from './slices/wishlistSlice';
-import productReducer from './slices/productSlice'; // Assuming you have a productReducer imported from productSlice
-import authReducer from './slices/authSlice'; // Assuming you have an authReducer imported from authSlice
-import filterReducer from './slices/filterSlice'; // Assuming you have a filterReducer imported from filterSlice
 
-export const store = configureStore({
+export const makeStore = () =>
+  configureStore({
     reducer: {
-        wishlist: wishlistReducer,
-        product: productReducer, // Assuming you have a productReducer imported from productSlice
-        filter: filterReducer, // Assuming you have a filterReducer imported from filterSlice
-        auth: authReducer, // Assuming you have an authReducer imported from authSlice
-    }
-});
+      [baseApi.reducerPath]: baseApi.reducer,
+      auth: authReducer,
+      cart: cartReducer,
+      filter: filterReducer,
+      order: orderReducer,
+      wishlist: wishlistReducer,
+    },
+    middleware: getDefaultMiddleware => getDefaultMiddleware().concat(baseApi.middleware),
+  });
 
-export type RootState = ReturnType<typeof store.getState>;
-export type AppDispatch = typeof store.dispatch;
+export const store = makeStore();
+// Refetch on window focus / reconnect for queries that opt in.
+setupListeners(store.dispatch);
+
+export type AppStore = ReturnType<typeof makeStore>;
+export type RootState = ReturnType<AppStore['getState']>;
+export type AppDispatch = AppStore['dispatch'];
