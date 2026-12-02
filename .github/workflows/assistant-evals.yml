@@ -27,6 +27,8 @@ jobs:
     steps:
       # Fail in seconds with instructions, instead of after installing everything.
       - name: Check the GEMINI_API_KEY secret
+        # Runs before checkout, so backend/ (the job's default working directory) doesn't exist yet.
+        working-directory: .
         run: |
           if [ -z "$GEMINI_API_KEY" ]; then
             echo "::error title=Missing secret::Add GEMINI_API_KEY under GitHub → Settings → Secrets and variables → Actions → New repository secret (get a key at https://aistudio.google.com/apikey), then re-run."
