@@ -2,15 +2,17 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Flame } from 'lucide-react';
 import { useGetTrendingProductsQuery } from '@/api/analyticsApi';
 import { ProductCard } from '@/components/product/ProductCard';
-import { useHorizontalWheel } from '@/hooks/useHorizontalWheel';
 
-/** Best sellers of the last 7 days (orders aggregation, cached for 5 minutes). Hidden if there's nothing to show. */
+/**
+ * Best sellers of the last 7 days (orders aggregation, cached for 5 minutes). Hidden if there's nothing to show.
+ * Desktop navigation is via the arrow buttons (no visible scrollbar, mouse wheel scrolls the page as usual).
+ * Touch and trackpad swipes still work, so phones can browse the strip.
+ */
 export const TrendingStrip: React.FC = () => {
   const { data = [] } = useGetTrendingProductsQuery({ days: 7, limit: 12 });
   const scroller = useRef<HTMLUListElement>(null);
   const [edges, setEdges] = useState({ start: true, end: false });
   const visible = data.length >= 4;
-  useHorizontalWheel(scroller, visible);
 
   const updateEdges = useCallback(() => {
     const el = scroller.current;
@@ -60,18 +62,17 @@ export const TrendingStrip: React.FC = () => {
         {/* Edge fades hint that there's more to scroll. */}
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute left-0 top-0 bottom-3 w-10 z-10 bg-gradient-to-r from-[#f9fafb] to-transparent transition-opacity ${edges.start ? 'opacity-0' : 'opacity-100'}`}
+          className={`pointer-events-none absolute left-0 top-0 bottom-0 w-10 z-10 bg-gradient-to-r from-[#f9fafb] to-transparent transition-opacity ${edges.start ? 'opacity-0' : 'opacity-100'}`}
         />
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute right-0 top-0 bottom-3 w-10 z-10 bg-gradient-to-l from-[#f9fafb] to-transparent transition-opacity ${edges.end ? 'opacity-0' : 'opacity-100'}`}
+          className={`pointer-events-none absolute right-0 top-0 bottom-0 w-10 z-10 bg-gradient-to-l from-[#f9fafb] to-transparent transition-opacity ${edges.end ? 'opacity-0' : 'opacity-100'}`}
         />
         <ul
           ref={scroller}
           onScroll={updateEdges}
-          tabIndex={0}
           aria-label="Trending products"
-          className="scroll-x flex gap-4 overflow-x-auto pb-3 snap-x focus-visible:outline-2 focus-visible:outline-[#d81b55] rounded"
+          className="no-scrollbar flex gap-4 overflow-x-auto snap-x"
         >
           {data.map(product => (
             <li key={product.id} className="w-44 shrink-0 snap-start">
