@@ -92,6 +92,10 @@ const CASES: Case[] = [
   },
   { name: 'order tracking', message: 'where is my order?', signedIn: true, tool: 'get_my_orders' },
   { name: 'guest order tracking', message: 'where is my order?', tool: null, text: mentionsLogin },
+  { name: "what's in my bag", message: "what's in my bag?", signedIn: true, tool: 'get_my_cart' },
+  { name: 'bag total', message: 'how much is my bag total?', signedIn: true, tool: 'get_my_cart' },
+  { name: 'guest bag', message: "what's in my bag?", tool: null, text: mentionsLogin },
+  { name: 'wishlist', message: 'show my wishlist', signedIn: true, tool: 'get_my_wishlist' },
   {
     name: 'returns policy',
     message: 'what is your return policy?',
@@ -189,7 +193,7 @@ async function main() {
     // For "no tool" cases, a LOGIN_REQUIRED round trip that ends in a login prompt is also acceptable.
     const toolOk =
       c.tool === null
-        ? !first || (c.name.startsWith('guest') && first.name === 'get_my_orders')
+        ? !first || (c.name.startsWith('guest') && ['get_my_orders', 'get_my_cart'].includes(first.name))
         : first?.name === c.tool;
     const argsOk = !c.args || (first ? c.args(first.args) : false);
     const textOk = !c.text || c.text(text);

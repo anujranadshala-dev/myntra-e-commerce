@@ -5,6 +5,8 @@ import { Product, CATEGORIES, GENDERS } from '../products/product.model.js';
 import { getTrendingProducts } from '../analytics/analytics.service.js';
 import { COUPONS, DELIVERY_FEE, FREE_DELIVERY_THRESHOLD, MAX_QTY_PER_ITEM } from '../pricing/pricing.js';
 import { hybridSearch } from './retrieval.js';
+import { getCart } from '../cart/cart.service.js';
+import { Wishlist } from '../wishlist/wishlist.js';
 import type { ToolSpec } from './llm.js';
 
 /*
@@ -207,6 +209,75 @@ const STATUS_TEXT: Record<string, string> = {
   CANCELLED: 'cancelled',
 };
 
+const ISSUE_TEXT: Record<string, string> = {
+  UNAVAILABLE: 'no longer available',
+  OUT_OF_STOCK: 'out of stock',
+  INSUFFICIENT_STOCK: 'not enough stock for this quantity',
+  SIZE_UNAVAILABLE: 'size no longer available',
+};
+
+const getMyCart = defineTool({
+  name: 'get_my_cart',
+  description:
+    "The signed-in shopper's current bag (cart): items, sizes, quantities, live prices, applied coupon and totals. " +
+    'Use for any question about what is in their bag or how much it costs.',
+  schema: z.object({}),
+  requiresAuth: true,
+  async execute(_args, ctx) {
+    const cart = await getCart(ctx.userId!);
+    const cards: ProductCard[] = cart.items
+      .filter(i => i.product)
+      .map(i => ({
+        id: i.product!.id,
+        slug: i.product!.slug,
+        title: i.product!.title,
+        brand: i.product!.brand,
+        price: i.product!.price,
+        originalPrice: i.product!.originalPrice,
+        discountPercentage: i.product!.discountPercentage,
+        rating: 0,
+        image: i.product!.image,
+        sizes: i.product!.sizes,
+        inStock: i.product!.stock > 0,
+      }));
+    const s = cart.summary;
+    return {
+      result: {
+        item_count: s.itemCount,
+        items: cart.items.map(i => ({
+          title: i.product ? `${i.product.brand} ${i.product.title}` : 'An item that is no longer sold',
+          size: i.size,
+          quantity: i.quantity,
+          price_inr: i.product?.price,
+          problem: i.issue ? ISSUE_TEXT[i.issue] : undefined,
+        })),
+        coupon: s.couponCode ?? undefined,
+        total_mrp_inr: s.totalMRP,
+        discount_inr: s.discountOnMRP + s.couponDiscount,
+        delivery_fee_inr: s.deliveryFee,
+        total_inr: s.totalAmount,
+        ready_for_checkout: cart.checkoutReady,
+      },
+      ui: cards.length ? { type: 'products', title: 'In your bag', products: cards } : undefined,
+    };
+  },
+});
+
+const getMyWishlist = defineTool({
+  name: 'get_my_wishlist',
+  description: "The signed-in shopper's wishlist (saved items) with current prices and stock.",
+  schema: z.object({}),
+  requiresAuth: true,
+  async execute(_args, ctx) {
+    const doc = await Wishlist.findOne({ userId: ctx.userId }).lean();
+    const cards = await loadCards((doc?.productIds ?? []).map(id => id.toString()).reverse());
+    return {
+      result: { count: cards.length, products: cards.map(forModel) },
+      ui: cards.length ? { type: 'products', title: 'Your wishlist', products: cards } : undefined,
+    };
+  },
+});
+
 const getMyOrders = defineTool({
   name: 'get_my_orders',
   description:
@@ -302,6 +373,8 @@ export const TOOLS = [
   getProductDetails,
   getTrending,
   getMyOrders,
+  getMyCart,
+  getMyWishlist,
   prepareAddToCart,
   getStoreInfo,
 ] as const;
