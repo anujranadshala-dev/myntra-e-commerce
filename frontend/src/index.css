@@ -59,3 +59,36 @@
   box-shadow: 0 10px 30px -10px rgba(40, 44, 63, 0.12);
   transform: translateY(-2px);
 }
+
+/* ---------------------------------------------------------------------------------------------
+ * Scrollbars: thin, rounded, low-contrast until hovered. Firefox uses the standard properties,
+ * Chromium/Safari the ::-webkit-scrollbar pseudo-elements.
+ * ------------------------------------------------------------------------------------------- */
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #d4d5d9 transparent;
+}
+.custom-scrollbar:hover {
+  scrollbar-color: #a9abb3 transparent;
+}
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #d4d5d9;
+  border-radius: 999px;
+}
+.custom-scrollbar:hover::-webkit-scrollbar-thumb {
+  background: #a9abb3;
+}
+
+/* Scrollable without a visible scrollbar (navigation via buttons; touch swipe still works). */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

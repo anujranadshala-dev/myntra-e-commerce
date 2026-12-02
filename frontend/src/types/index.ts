@@ -20,6 +20,9 @@ export interface User {
   email: string;
   role: Role;
   addresses: Address[];
+  mobile?: string;
+  /** Versioned URL of the profile photo (cache-safe). */
+  avatarUrl?: string;
   createdAt?: string;
 }
 

@@ -3,7 +3,7 @@ import { env } from '../../config/env.js';
 import { logger } from '../../lib/logger.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { User } from '../users/user.model.js';
-import { getChatModel, type ChatMessage, type ChatPart } from './llm.js';
+import { getChatModel, QuotaExhaustedError, type ChatMessage, type ChatPart } from './llm.js';
 import { buildSystemPrompt } from './prompt.js';
 import { ChatSession } from './session.model.js';
 import { executeTool, toolSpecs, type ToolContext, type UiEvent } from './tools.js';
@@ -25,6 +25,33 @@ export type AssistantEvent =
 
 /** Persisted message = model message + UI events, so a reloaded chat can redraw its product cards. */
 type StoredMessage = ChatMessage & { ui?: UiEvent[] };
+
+/** Tools whose results are live personal data: they can change between messages (bag edited, order shipped). */
+export const PERSONAL_TOOLS = new Set(['get_my_cart', 'get_my_wishlist', 'get_my_orders']);
+
+/**
+ * Removes personal-data tool results from EARLIER turns before they reach the model.
+ * Without this, the model happily re-answers "what's in my bag?" from a stale snapshot in the conversation
+ * (seen in production: it repeated a bag that had since been emptied). With the data gone, it has to call
+ * the tool again. Product searches are kept: catalogue results don't go stale within a conversation.
+ */
+export function expirePersonalData(previous: StoredMessage[]): StoredMessage[] {
+  return previous.map(m => {
+    if (m.role !== 'tool' || !m.parts.some(p => p.type === 'tool_result' && PERSONAL_TOOLS.has(p.name)))
+      return m;
+    return {
+      ...m,
+      parts: m.parts.map(p =>
+        p.type === 'tool_result' && PERSONAL_TOOLS.has(p.name)
+          ? {
+              ...p,
+              result: { expired: true, note: `Outdated snapshot. Call ${p.name} again for current data.` },
+            }
+          : p,
+      ),
+    };
+  });
+}
 
 /**
  * Trims history to a budget without splitting a tool call from its result:
@@ -93,11 +120,13 @@ export async function runChat({ sessionId, message, ctx, signal, emit }: ChatInp
       const parts: ChatPart[] = [];
       let text = '';
       let raw: unknown;
+      let usedModel: string | undefined;
       const calls: { id: string; name: string; args: Record<string, unknown> }[] = [];
 
       for await (const ev of model.stream({
         system,
-        messages: windowHistory([...stored, ...turn]),
+        // Earlier turns lose their personal-data snapshots (see expirePersonalData). The current turn keeps them.
+        messages: windowHistory([...expirePersonalData(stored), ...turn]),
         tools: toolSpecs,
         signal,
       })) {
@@ -108,6 +137,7 @@ export async function runChat({ sessionId, message, ctx, signal, emit }: ChatInp
           calls.push(ev);
         } else {
           raw = ev.raw;
+          usedModel = ev.model;
           usage.inputTokens += ev.usage?.inputTokens ?? 0;
           usage.outputTokens += ev.usage?.outputTokens ?? 0;
         }
@@ -115,7 +145,7 @@ export async function runChat({ sessionId, message, ctx, signal, emit }: ChatInp
 
       if (text) parts.push({ type: 'text', text });
       for (const c of calls) parts.push({ type: 'tool_call', ...c });
-      const assistantMsg: StoredMessage = { role: 'assistant', parts, raw };
+      const assistantMsg: StoredMessage = { role: 'assistant', parts, raw, model: usedModel };
       turn.push(assistantMsg);
 
       if (calls.length === 0) break; // final answer
@@ -152,6 +182,14 @@ export async function runChat({ sessionId, message, ctx, signal, emit }: ChatInp
   } catch (err) {
     if (signal?.aborted) {
       log.info({ sessionId: session._id }, 'Client aborted the stream');
+    } else if (err instanceof QuotaExhaustedError) {
+      const hours = Math.ceil(err.retryAfterMs / 3_600_000);
+      log.warn({ retryAfterMs: err.retryAfterMs }, 'All assistant models are out of quota');
+      emit({
+        type: 'error',
+        code: 'RATE_LIMITED',
+        message: `Myra has reached today's free AI usage limit. Please try again in about ${hours} hour${hours === 1 ? '' : 's'}. Search and the rest of the store still work.`,
+      });
     } else {
       log.error({ err, sessionId: session._id }, 'Assistant turn failed');
       emit({

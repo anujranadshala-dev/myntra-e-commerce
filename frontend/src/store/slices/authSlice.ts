@@ -37,13 +37,17 @@ const authSlice = createSlice({
       state.accessToken = null;
       state.status = 'anonymous';
     },
+    /** Profile edits (name, mobile, photo, addresses) return the updated user. */
+    userUpdated(state, action: PayloadAction<User>) {
+      state.user = action.payload;
+    },
     setIsAuthOpen(state, action: PayloadAction<boolean>) {
       state.isAuthOpen = action.payload;
     },
   },
 });
 
-export const { sessionStarted, sessionEnded, setIsAuthOpen } = authSlice.actions;
+export const { sessionStarted, sessionEnded, setIsAuthOpen, userUpdated } = authSlice.actions;
 export default authSlice.reducer;
 
 export const isSellerRole = (user: User | null | undefined) =>

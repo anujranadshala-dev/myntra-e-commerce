@@ -22,6 +22,7 @@ import { useSuggestQuery } from '@/api/productsApi';
 import { useLogoutMutation } from '@/api/authApi';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { formatPrice } from '@/utils/format';
+import { Avatar } from '@/components/ui/Avatar';
 import { useAuthGate } from '@/hooks/useAuthGate';
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -119,9 +120,11 @@ export const Navbar: React.FC = () => {
   const handleLogout = async () => {
     // Revoke the refresh token server-side. Clear local state even if the network call fails.
     await logoutRequest().catch(() => undefined);
-    dispatch(sessionEnded());
     setShowProfileMenu(false);
+    // Leave any protected page FIRST: if the session ended while still on /orders or /profile, the route
+    // guard would treat it as a signed-out visit and pop the login modal.
     navigate('/');
+    dispatch(sessionEnded());
   };
 
   return (
@@ -324,7 +327,11 @@ export const Navbar: React.FC = () => {
                 aria-expanded={user ? showProfileMenu : undefined}
                 className="flex flex-col items-center justify-center group cursor-pointer text-[#282c3f] hover:text-[#d81b55] transition-colors"
               >
-                <UserIcon className="w-5 h-5 stroke-[1.8]" aria-hidden="true" />
+                {user ? (
+                  <Avatar name={user.name} src={user.avatarUrl} size={22} />
+                ) : (
+                  <UserIcon className="w-5 h-5 stroke-[1.8]" aria-hidden="true" />
+                )}
                 <span className="text-[10px] font-bold uppercase tracking-tight mt-1">
                   {user ? user.name.split(' ')[0] : 'Profile'}
                 </span>
@@ -346,6 +353,15 @@ export const Navbar: React.FC = () => {
                   </div>
 
                   <div className="py-2 space-y-1 text-xs font-bold text-[#282c3f]">
+                    <Link
+                      role="menuitem"
+                      to="/profile"
+                      onClick={() => setShowProfileMenu(false)}
+                      className="w-full text-left px-3 py-2 hover:bg-[#f5f5f6] flex items-center gap-2.5 transition-colors"
+                    >
+                      <UserIcon className="w-4 h-4 text-[#d81b55]" aria-hidden="true" />
+                      <span>My Profile</span>
+                    </Link>
                     <Link
                       role="menuitem"
                       to="/orders"

@@ -32,3 +32,9 @@ test('assistant launcher opens the chat (disabled in E2E: no API key)', async ({
   await expect(panel).toBeVisible();
   await expect(panel.getByText(/configured/)).toBeVisible();
 });
+
+test('visiting a protected page while signed out offers the login modal', async ({ page }) => {
+  await page.goto('/orders');
+  await expect(page.getByRole('dialog', { name: 'Login' })).toBeVisible();
+  await expect(page).toHaveURL(/localhost:3055\/$/);
+});

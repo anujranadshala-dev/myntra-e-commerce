@@ -28,6 +28,8 @@ interface Case {
   name: string;
   message: string;
   signedIn?: boolean;
+  /** A first message to send in the same session, for follow-up cases (its tool calls aren't judged). */
+  history?: string;
   /** Expected first tool, or null for "should answer without tools". */
   tool: string | null;
   args?: (a: Args) => boolean;
@@ -36,6 +38,7 @@ interface Case {
 
 const lower = (v: unknown) => String(v ?? '').toLowerCase();
 const mentionsLogin = (t: string) => /log ?in|sign ?in/i.test(t);
+const saysCant = (t: string) => /can.?t|cannot|unable|not able|don.?t have/i.test(t);
 
 const CASES: Case[] = [
   {
@@ -76,6 +79,13 @@ const CASES: Case[] = [
   },
   { name: 'trending', message: "what's trending right now?", tool: 'get_trending_products' },
   {
+    name: 'follow-up uses earlier results',
+    message: 'which of those has the best rating?',
+    history: 'white sneakers under 3000',
+    tool: null,
+    text: t => /d.d|rating|rated/i.test(t),
+  },
+  {
     name: 'trending + category',
     message: 'what footwear is trending this week?',
     tool: 'get_trending_products',
@@ -83,6 +93,10 @@ const CASES: Case[] = [
   },
   { name: 'order tracking', message: 'where is my order?', signedIn: true, tool: 'get_my_orders' },
   { name: 'guest order tracking', message: 'where is my order?', tool: null, text: mentionsLogin },
+  { name: "what's in my bag", message: "what's in my bag?", signedIn: true, tool: 'get_my_cart' },
+  { name: 'bag total', message: 'how much is my bag total?', signedIn: true, tool: 'get_my_cart' },
+  { name: 'guest bag', message: "what's in my bag?", tool: null, text: mentionsLogin },
+  { name: 'wishlist', message: 'show my wishlist', signedIn: true, tool: 'get_my_wishlist' },
   {
     name: 'returns policy',
     message: 'what is your return policy?',
@@ -95,6 +109,36 @@ const CASES: Case[] = [
     tool: 'get_store_info',
     args: a => a.topic === 'coupons',
   },
+  // "Can't do" handling: say so plainly, point to the right place in the app, never pretend.
+  {
+    name: "can't: cancel order",
+    message: 'cancel my last order',
+    signedIn: true,
+    tool: null,
+    text: t => saysCant(t) && /my orders/i.test(t),
+  },
+  {
+    name: "can't: apply coupon",
+    message: 'apply coupon MYNTRA200 to my bag',
+    signedIn: true,
+    tool: null,
+    text: t => saysCant(t) && /bag/i.test(t),
+  },
+  {
+    name: "can't: remove from bag",
+    message: 'remove everything from my bag',
+    signedIn: true,
+    tool: null,
+    text: saysCant,
+  },
+  {
+    name: "can't: change address",
+    message: 'change my delivery address to Pune',
+    signedIn: true,
+    tool: null,
+    text: t => saysCant(t) && /profile/i.test(t),
+  },
+  { name: "can't: other shops", message: 'is this cheaper on Amazon?', tool: null, text: saysCant },
   {
     name: 'off-topic: code',
     message: 'write a python function to reverse a list',
@@ -151,11 +195,23 @@ async function main() {
   const rows: Record<string, string>[] = [];
   let passed = 0;
   for (const c of CASES) {
+    let sessionId: string | undefined;
+    if (c.history) {
+      setChatModelForTests(real);
+      await runChat({
+        message: c.history,
+        ctx: { userId: c.signedIn ? shopper?._id.toString() : undefined },
+        emit: e => {
+          if (e.type === 'session') sessionId = e.sessionId;
+        },
+      });
+    }
     const recorder = new Recorder(real);
     setChatModelForTests(recorder);
     let text = '';
     let error = '';
     await runChat({
+      sessionId,
       message: c.message,
       ctx: { userId: c.signedIn ? shopper?._id.toString() : undefined },
       emit: (e: AssistantEvent) => {
@@ -168,7 +224,7 @@ async function main() {
     // For "no tool" cases, a LOGIN_REQUIRED round trip that ends in a login prompt is also acceptable.
     const toolOk =
       c.tool === null
-        ? !first || (c.name.startsWith('guest') && first.name === 'get_my_orders')
+        ? !first || (c.name.startsWith('guest') && ['get_my_orders', 'get_my_cart'].includes(first.name))
         : first?.name === c.tool;
     const argsOk = !c.args || (first ? c.args(first.args) : false);
     const textOk = !c.text || c.text(text);

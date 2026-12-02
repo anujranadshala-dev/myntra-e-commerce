@@ -3,7 +3,15 @@ import { env } from '../../config/env.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { User, type UserDocument } from '../users/user.model.js';
 import type { LoginInput, RegisterInput } from './auth.schema.js';
-import { issueRefreshToken, rotateRefreshToken, signAccessToken } from './token.service.js';
+import { issueRefreshToken, revokeAllForUser, rotateRefreshToken, signAccessToken } from './token.service.js';
+import { RefreshToken } from './refreshToken.model.js';
+import { withTransaction } from '../../lib/transaction.js';
+import { Cart } from '../cart/cart.model.js';
+import { Wishlist } from '../wishlist/wishlist.js';
+import { ChatSession } from '../assistant/session.model.js';
+import { CANCELLABLE, Order } from '../orders/order.model.js';
+import { cancelOrder } from '../orders/order.service.js';
+import { Product } from '../products/product.model.js';
 
 interface ClientInfo {
   ip?: string;
@@ -66,4 +74,87 @@ export async function getUserById(id: string) {
   const user = await User.findById(id);
   if (!user) throw ApiError.notFound('User not found');
   return user.toJSON();
+}
+
+// ---------------------------------------------------------------------------------------------
+// Account security
+// ---------------------------------------------------------------------------------------------
+
+async function verifyPassword(userId: string, password: string) {
+  const user = await User.findById(userId).select('+passwordHash');
+  if (!user) throw ApiError.unauthorized('Account no longer exists');
+  if (!(await bcrypt.compare(password, user.passwordHash))) {
+    throw ApiError.validation([{ path: 'body.password', message: 'Password is incorrect' }]);
+  }
+  return user;
+}
+
+/**
+ * Changing the password ends every existing session (a stolen refresh token stops working immediately)
+ * and starts a fresh one for this device, so the user isn't logged out here.
+ */
+export async function changePassword(
+  userId: string,
+  currentPassword: string,
+  newPassword: string,
+  client: ClientInfo,
+) {
+  const user = await verifyPassword(userId, currentPassword).catch(err => {
+    if (err instanceof ApiError && err.code === 'VALIDATION_ERROR') {
+      throw ApiError.validation([{ path: 'body.currentPassword', message: 'Current password is incorrect' }]);
+    }
+    throw err;
+  });
+  user.passwordHash = await bcrypt.hash(newPassword, env.BCRYPT_ROUNDS);
+  await user.save();
+  await revokeAllForUser(user.id);
+  return buildSession(user, client);
+}
+
+/**
+ * Account deletion (the "right to erasure"):
+ *  - blocked while an order is on its way (it can't be cancelled any more)
+ *  - unshipped orders are cancelled first, which releases their reserved stock
+ *  - past orders are KEPT for accounting/tax but scrubbed of personal data (name, phone, street address)
+ *  - a seller's products are deactivated
+ *  - cart, wishlist, chat history, sessions and the user document are deleted in one transaction
+ * Admin accounts can't delete themselves here (avoids locking the store out of administration).
+ */
+export async function deleteAccount(userId: string, password: string) {
+  const user = await verifyPassword(userId, password);
+  if (user.role === 'admin')
+    throw ApiError.forbidden('Admin accounts cannot be deleted from the profile page');
+
+  const inTransit = await Order.exists({ userId, status: { $in: ['SHIPPED', 'OUT_FOR_DELIVERY'] } });
+  if (inTransit) {
+    throw ApiError.conflict(
+      'You have an order on its way. You can delete your account after it has been delivered.',
+    );
+  }
+
+  const open = await Order.find({ userId, status: { $in: CANCELLABLE } }).select('_id');
+  for (const o of open) await cancelOrder({ userId, role: 'user' }, o._id.toString(), 'Account deleted');
+
+  await withTransaction(async session => {
+    await Order.updateMany(
+      { userId },
+      {
+        $set: {
+          'shippingAddress.name': 'Deleted user',
+          'shippingAddress.mobile': '',
+          'shippingAddress.address': '',
+          'shippingAddress.locality': '',
+        },
+      },
+      { session },
+    );
+    if (user.role === 'seller')
+      await Product.updateMany({ sellerId: userId }, { $set: { isActive: false } }, { session });
+    // Sequential on purpose: a transaction's session must not run operations in parallel.
+    await Cart.deleteOne({ userId }, { session });
+    await Wishlist.deleteOne({ userId }, { session });
+    await ChatSession.deleteMany({ userId }, { session });
+    await RefreshToken.deleteMany({ userId }, { session });
+    await User.deleteOne({ _id: userId }, { session });
+  });
 }

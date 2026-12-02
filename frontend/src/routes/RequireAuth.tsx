@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Navigate } from 'react-router';
 import { Loader2 } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
@@ -17,9 +17,14 @@ interface RequireAuthProps {
 export const RequireAuth: React.FC<RequireAuthProps> = ({ children, sellerOnly = false }) => {
   const { user, status } = useAppSelector(state => state.auth);
   const dispatch = useAppDispatch();
+  const previous = useRef(status);
 
   useEffect(() => {
-    if (status === 'anonymous') dispatch(setIsAuthOpen(true));
+    // Offer the login modal only to visitors who ARRIVE signed out (deep link, reload).
+    // If the session ends while on this page (logout, account deletion), just go home quietly.
+    // Redux re-renders synchronously while navigation lands a tick later, so this can't rely on call order.
+    if (status === 'anonymous' && previous.current !== 'authenticated') dispatch(setIsAuthOpen(true));
+    previous.current = status;
   }, [status, dispatch]);
 
   // While the session is being restored from the refresh cookie, wait instead of redirecting.

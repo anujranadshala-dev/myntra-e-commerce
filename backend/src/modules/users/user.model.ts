@@ -1,13 +1,15 @@
 import { Schema, model, type HydratedDocument, type InferSchemaType } from 'mongoose';
-import { jsonTransform } from '../../lib/serialize.js';
+import { serializeDoc } from '../../lib/serialize.js';
 
 export const ROLES = ['user', 'seller', 'admin'] as const;
 export type Role = (typeof ROLES)[number];
 
+export const INDIAN_MOBILE = /^[6-9]\d{9}$/;
+
 const addressSchema = new Schema(
   {
     name: { type: String, required: true, trim: true, maxlength: 80 },
-    mobile: { type: String, required: true, match: /^[6-9]\d{9}$/ },
+    mobile: { type: String, required: true, match: INDIAN_MOBILE },
     pincode: { type: String, required: true, match: /^[1-9]\d{5}$/ },
     address: { type: String, required: true, trim: true, maxlength: 200 },
     locality: { type: String, trim: true, maxlength: 100, default: '' },
@@ -28,10 +30,30 @@ const userSchema = new Schema(
     // select:false means the hash is never loaded unless a query asks for it explicitly with .select('+passwordHash').
     passwordHash: { type: String, required: true, select: false },
     role: { type: String, enum: ROLES, default: 'user' },
+    mobile: { type: String, match: INDIAN_MOBILE },
     addresses: { type: [addressSchema], default: [] },
     lastLoginAt: { type: Date },
+    // Profile photo stored as bytes (small, ≤ 64 kB after client-side resize). select:false keeps it out of
+    // every user query. It's served by GET /users/:id/avatar with long-lived caching.
+    avatar: { type: Buffer, select: false },
+    avatarContentType: { type: String, select: false },
+    /** Also the cache-busting version in avatarUrl. */
+    avatarUpdatedAt: { type: Date },
   },
-  { timestamps: true, toJSON: jsonTransform },
+  {
+    timestamps: true,
+    toJSON: {
+      virtuals: false,
+      transform: (_doc: unknown, ret: Record<string, unknown>) => {
+        const { avatar: _a, avatarContentType: _c, avatarUpdatedAt, ...rest } = ret;
+        const out = serializeDoc<Record<string, unknown>>(rest);
+        if (avatarUpdatedAt instanceof Date) {
+          out.avatarUrl = `/api/v1/users/${out.id}/avatar?v=${avatarUpdatedAt.getTime()}`;
+        }
+        return out;
+      },
+    },
+  },
 );
 
 export type UserAttrs = InferSchemaType<typeof userSchema>;
