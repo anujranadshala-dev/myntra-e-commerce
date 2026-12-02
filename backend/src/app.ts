@@ -12,6 +12,7 @@ import { apiRateLimiter } from './middleware/rateLimit.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { apiRouter } from './routes.js';
 import { generateOpenApiDocument } from './docs/openapi.js';
+import { razorpayWebhookHandler, webhookRawBody } from './modules/payments/payment.routes.js';
 
 const REQUEST_ID_PATTERN = /^[\w-]{1,64}$/;
 
@@ -53,6 +54,8 @@ export function createApp(): Express {
   );
 
   app.use(compression());
+  // Webhook BEFORE express.json(): signature verification needs the exact raw bytes.
+  app.post('/api/v1/payments/razorpay/webhook', webhookRawBody, razorpayWebhookHandler);
   // Small body limits reduce the attack surface. Image uploads go directly to Cloudinary, not through the API.
   app.use(express.json({ limit: '100kb' }));
   app.use(express.urlencoded({ extended: false, limit: '100kb' }));

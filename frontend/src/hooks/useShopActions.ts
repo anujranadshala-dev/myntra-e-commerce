@@ -2,43 +2,75 @@ import { useCallback } from 'react';
 import { Product } from '@/types';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { setIsAuthOpen } from '@/store/slices/authSlice';
-import { addToCart } from '@/store/slices/cartSlice';
-import { toggleWishlist } from '@/store/slices/wishlistSlice';
+import {
+  useAddToCartMutation,
+  useGetCartQuery,
+  useGetWishlistQuery,
+  useSetWishlistedMutation,
+} from '@/api/shopApi';
+import { getApiError } from '@/api/baseApi';
 
-/**
- * Cart and wishlist actions with the login check built in.
- * Each returns `true` if the action ran, or `false` if the login modal was opened instead.
- */
+const useIsAuthenticated = () => useAppSelector(state => state.auth.status === 'authenticated');
+
+/** The current user's cart. The query is skipped (no request) while logged out. */
+export function useCart() {
+  const authed = useIsAuthenticated();
+  return useGetCartQuery(undefined, { skip: !authed });
+}
+
+/** The current user's wishlist. The query is skipped while logged out. */
+export function useWishlist() {
+  const authed = useIsAuthenticated();
+  return useGetWishlistQuery(undefined, { skip: !authed });
+}
+
+export function useIsWishlisted(productId: string) {
+  const authed = useIsAuthenticated();
+  const { isWishlisted } = useGetWishlistQuery(undefined, {
+    skip: !authed,
+    // Re-renders only when THIS product's status changes, not on every wishlist update.
+    selectFromResult: ({ data }) => ({ isWishlisted: !!data?.productIds.includes(productId) }),
+  });
+  return isWishlisted;
+}
+
+export type ActionResult = { ok: true } | { ok: false; message?: string; needsLogin?: boolean };
+
+/** Cart and wishlist actions with the login gate built in. */
 export function useShopActions() {
   const dispatch = useAppDispatch();
-  const userId = useAppSelector(state => state.auth.user?.id);
+  const authed = useIsAuthenticated();
+  const [addToCart] = useAddToCartMutation();
+  const [setWishlisted] = useSetWishlistedMutation();
+  const { data: wishlist } = useGetWishlistQuery(undefined, { skip: !authed });
 
   const ensureAuth = useCallback(() => {
-    if (userId) return true;
+    if (authed) return true;
     dispatch(setIsAuthOpen(true));
     return false;
-  }, [userId, dispatch]);
+  }, [authed, dispatch]);
 
   const addItemToCart = useCallback(
-    (product: Product, size: string) => {
-      if (!ensureAuth()) return false;
-      dispatch(addToCart({ product, size, userId }));
-      return true;
+    async (product: Pick<Product, 'id'>, size: string): Promise<ActionResult> => {
+      if (!ensureAuth()) return { ok: false, needsLogin: true };
+      try {
+        await addToCart({ productId: product.id, size }).unwrap();
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, message: getApiError(err).message };
+      }
     },
-    [ensureAuth, dispatch, userId],
+    [ensureAuth, addToCart],
   );
 
   const toggleWishlistItem = useCallback(
-    (product: Product) => {
-      if (!ensureAuth()) return false;
-      dispatch(toggleWishlist(product));
-      return true;
+    (product: Pick<Product, 'id'>) => {
+      if (!ensureAuth()) return;
+      const wishlisted = !wishlist?.productIds.includes(product.id);
+      void setWishlisted({ productId: product.id, wishlisted });
     },
-    [ensureAuth, dispatch],
+    [ensureAuth, setWishlisted, wishlist],
   );
 
   return { addItemToCart, toggleWishlistItem };
 }
-
-export const useIsWishlisted = (productId: string) =>
-  useAppSelector(state => state.wishlist.items.some(p => p.id === productId));

@@ -1,5 +1,5 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
-import { Address, User } from '@/types';
+import { User } from '@/types';
 
 interface AuthState {
   user: User | null;
@@ -31,7 +31,7 @@ const authSlice = createSlice({
       state.status = 'authenticated';
       state.isAuthOpen = false;
     },
-    /** After logout or when the session can't be refreshed. Cart, wishlist and orders slices reset on this. */
+    /** After logout or when the session can't be refreshed. The store listener clears the API cache on this. */
     sessionEnded(state) {
       state.user = null;
       state.accessToken = null;
@@ -40,14 +40,10 @@ const authSlice = createSlice({
     setIsAuthOpen(state, action: PayloadAction<boolean>) {
       state.isAuthOpen = action.payload;
     },
-    /** Local-only until the addresses API lands in Phase 3. */
-    setAddresses(state, action: PayloadAction<Address[]>) {
-      if (state.user) state.user.addresses = action.payload;
-    },
   },
 });
 
-export const { sessionStarted, sessionEnded, setIsAuthOpen, setAddresses } = authSlice.actions;
+export const { sessionStarted, sessionEnded, setIsAuthOpen } = authSlice.actions;
 export default authSlice.reducer;
 
 export const isSellerRole = (user: User | null | undefined) =>

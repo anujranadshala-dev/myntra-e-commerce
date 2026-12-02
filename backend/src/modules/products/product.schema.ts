@@ -144,9 +144,31 @@ registry.registerPath({
   method: 'get',
   path: '/products/suggest',
   tags: ['Products'],
-  summary: 'Search-as-you-type suggestions (brands and sub-categories)',
+  summary: 'Search-as-you-type: matching brands/sub-categories + top product hits',
+  description: 'Atlas Search autocomplete (typo-tolerant) when available, otherwise prefix matching.',
   request: { query: SuggestQuery },
-  responses: { 200: { description: 'OK', ...json(successEnvelope(z.array(z.string()))) } },
+  responses: {
+    200: {
+      description: 'OK',
+      ...json(
+        successEnvelope(
+          z.object({
+            terms: z.array(z.string()),
+            products: z.array(
+              z.object({
+                id: z.string(),
+                slug: z.string(),
+                title: z.string(),
+                brand: z.string(),
+                price: z.number(),
+                image: z.string().optional(),
+              }),
+            ),
+          }),
+        ),
+      ),
+    },
+  },
 });
 
 registry.registerPath({

@@ -9,7 +9,6 @@ import { useProductListing } from '@/hooks/useProductListing';
 import { getApiError } from '@/api/baseApi';
 import { formatPrice } from '@/utils/format';
 
-
 const Chip: React.FC<{ label: string; onRemove: () => void }> = ({ label, onRemove }) => (
   <span className="bg-rose-50 text-rose-700 font-bold px-2.5 py-1 rounded-full border border-rose-200 flex items-center gap-1">
     {label}
@@ -27,7 +26,11 @@ export const ProductGrid: React.FC = () => {
   const meta = data?.meta;
   const priceFiltered = filters.maxPrice < PRICE_SLIDER.max;
   const hasActiveFilters =
-    !!filters.search || filters.category !== 'All' || filters.brands.length > 0 || filters.discountMin > 0 || filters.minRating > 0;
+    !!filters.search ||
+    filters.category !== 'All' ||
+    filters.brands.length > 0 ||
+    filters.discountMin > 0 ||
+    filters.minRating > 0;
 
   const goToPage = (page: number) => {
     dispatch(setPage(page));
@@ -73,9 +76,14 @@ export const ProductGrid: React.FC = () => {
       {(hasActiveFilters || priceFiltered) && (
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="text-gray-400 font-bold uppercase text-[10px]">Active Filters:</span>
-          {filters.search && <Chip label={`"${filters.search}"`} onRemove={() => dispatch(setFilters({ search: '' }))} />}
+          {filters.search && (
+            <Chip label={`"${filters.search}"`} onRemove={() => dispatch(setFilters({ search: '' }))} />
+          )}
           {filters.category !== 'All' && (
-            <Chip label={`Category: ${filters.category}`} onRemove={() => dispatch(setFilters({ category: 'All' }))} />
+            <Chip
+              label={`Category: ${filters.category}`}
+              onRemove={() => dispatch(setFilters({ category: 'All' }))}
+            />
           )}
           {filters.brands.map(b => (
             <Chip key={b} label={b} onRemove={() => dispatch(toggleBrand(b))} />
@@ -87,10 +95,16 @@ export const ProductGrid: React.FC = () => {
             />
           )}
           {filters.discountMin > 0 && (
-            <Chip label={`${filters.discountMin}%+ Discount`} onRemove={() => dispatch(setFilters({ discountMin: 0 }))} />
+            <Chip
+              label={`${filters.discountMin}%+ Discount`}
+              onRemove={() => dispatch(setFilters({ discountMin: 0 }))}
+            />
           )}
           {filters.minRating > 0 && (
-            <Chip label={`${filters.minRating}★ & above`} onRemove={() => dispatch(setFilters({ minRating: 0 }))} />
+            <Chip
+              label={`${filters.minRating}★ & above`}
+              onRemove={() => dispatch(setFilters({ minRating: 0 }))}
+            />
           )}
           <button
             onClick={() => dispatch(resetFilters())}
@@ -102,7 +116,10 @@ export const ProductGrid: React.FC = () => {
       )}
 
       {isError ? (
-        <div role="alert" className="bg-white border border-rose-100 rounded-xl p-12 text-center space-y-4 shadow-sm">
+        <div
+          role="alert"
+          className="bg-white border border-rose-100 rounded-xl p-12 text-center space-y-4 shadow-sm"
+        >
           <h3 className="text-lg font-extrabold text-gray-900">Couldn't load products</h3>
           <p className="text-xs text-gray-500">{getApiError(error).message}</p>
           <button
@@ -115,7 +132,10 @@ export const ProductGrid: React.FC = () => {
       ) : isLoading ? (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6" aria-busy="true">
           {Array.from({ length: 8 }, (_, n) => (
-            <div key={n} className="bg-white border border-gray-100 rounded-xl overflow-hidden shadow-sm animate-pulse">
+            <div
+              key={n}
+              className="bg-white border border-gray-100 rounded-xl overflow-hidden shadow-sm animate-pulse"
+            >
               <div className="aspect-[3/4] bg-gray-200" />
               <div className="p-3 space-y-2">
                 <div className="h-4 bg-gray-200 rounded w-1/2" />
@@ -132,8 +152,8 @@ export const ProductGrid: React.FC = () => {
           </div>
           <h3 className="text-lg font-extrabold text-gray-900">No products match your filters</h3>
           <p className="text-xs text-gray-500 max-w-sm mx-auto">
-            Try widening your price range, clearing brand filters, or searching for broader terms like "shirt",
-            "jeans", or "nike".
+            Try widening your price range, clearing brand filters, or searching for broader terms like
+            "shirt", "jeans", or "nike".
           </p>
           <button
             onClick={() => dispatch(resetFilters())}

@@ -1,66 +1,85 @@
 import React, { useState } from 'react';
 import { Address } from '@/types';
-import { Plus, Check, Trash2 } from 'lucide-react';
+import { Plus, Check, Trash2, Loader2 } from 'lucide-react';
+import type { AddressInput } from '@/api/shopApi';
 
 interface AddressManagerProps {
   addresses: Address[];
   selectedAddressId: string | null;
   onSelectAddress: (addr: Address) => void;
-  onSaveAddresses: (addresses: Address[]) => void;
+  /** Persists via the API. Resolves to the updated list, or rejects with field errors. */
+  onAddAddress: (input: AddressInput) => Promise<Address[]>;
+  onDeleteAddress: (id: string) => Promise<unknown>;
 }
+
+const EMPTY_FORM: AddressInput = {
+  name: '',
+  mobile: '',
+  pincode: '',
+  address: '',
+  locality: '',
+  city: '',
+  state: '',
+  type: 'Home',
+};
 
 export const AddressManager: React.FC<AddressManagerProps> = ({
   addresses,
   selectedAddressId,
   onSelectAddress,
-  onSaveAddresses,
+  onAddAddress,
+  onDeleteAddress,
 }) => {
   const [showAddForm, setShowAddForm] = useState(addresses.length === 0);
-  const [formData, setFormData] = useState<Partial<Address>>({
-    name: '',
-    mobile: '',
-    pincode: '560001',
-    address: '',
-    locality: '',
-    city: 'Bengaluru',
-    state: 'Karnataka',
-    type: 'Home',
-  });
+  const [formData, setFormData] = useState<AddressInput>(EMPTY_FORM);
+  const [errors, setErrors] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
 
-  const handleCreate = (e: React.FormEvent) => {
+  const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.name || !formData.mobile || !formData.address) return;
-
-    const newAddr: Address = {
-      id: `addr-${crypto.randomUUID()}`,
-      name: formData.name!,
-      mobile: formData.mobile!,
-      pincode: formData.pincode || '560001',
-      address: formData.address!,
-      locality: formData.locality || '',
-      city: formData.city || 'Bengaluru',
-      state: formData.state || 'Karnataka',
-      type: formData.type ?? 'Home',
-      isDefault: addresses.length === 0,
-    };
-
-    const updated = [...addresses, newAddr];
-    onSaveAddresses(updated);
-    onSelectAddress(newAddr);
-    setShowAddForm(false);
-    setFormData({ name: '', mobile: '', pincode: '560001', address: '', locality: '', city: 'Bengaluru', state: 'Karnataka', type: 'Home' });
+    setSaving(true);
+    setErrors([]);
+    try {
+      const updated = await onAddAddress({ ...formData, isDefault: addresses.length === 0 });
+      // The newly added address is the last one in the server response.
+      const added = updated[updated.length - 1];
+      if (added) onSelectAddress(added);
+      setShowAddForm(false);
+      setFormData(EMPTY_FORM);
+    } catch (err) {
+      setErrors(err instanceof Error ? [err.message] : (err as string[]));
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleDelete = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    const updated = addresses.filter(a => a.id !== id);
-    onSaveAddresses(updated);
+    void onDeleteAddress(id);
   };
+
+  const field = (
+    key: keyof AddressInput,
+    placeholder: string,
+    props: React.InputHTMLAttributes<HTMLInputElement> = {},
+  ) => (
+    <input
+      required
+      aria-label={placeholder.replace(' *', '')}
+      placeholder={placeholder}
+      value={String(formData[key] ?? '')}
+      onChange={e => setFormData({ ...formData, [key]: e.target.value })}
+      className="bg-white border border-gray-200 p-2.5 rounded-lg focus:outline-none focus:border-rose-500 font-medium"
+      {...props}
+    />
+  );
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h3 className="text-xs font-extrabold uppercase tracking-wider text-gray-900">Select Delivery Address</h3>
+        <h3 className="text-xs font-extrabold uppercase tracking-wider text-gray-900">
+          Select Delivery Address
+        </h3>
         {!showAddForm && (
           <button
             onClick={() => setShowAddForm(true)}
@@ -80,7 +99,9 @@ export const AddressManager: React.FC<AddressManagerProps> = ({
               key={addr.id}
               onClick={() => onSelectAddress(addr)}
               className={`p-4 rounded-xl border-2 transition-all cursor-pointer relative ${
-                isSelected ? 'border-rose-600 bg-rose-50/40 shadow-sm' : 'border-gray-200 bg-white hover:border-gray-300'
+                isSelected
+                  ? 'border-rose-600 bg-rose-50/40 shadow-sm'
+                  : 'border-gray-200 bg-white hover:border-gray-300'
               }`}
             >
               <div className="flex items-center justify-between mb-2">
@@ -93,15 +114,21 @@ export const AddressManager: React.FC<AddressManagerProps> = ({
                 <div className="flex items-center gap-2">
                   {isSelected && <Check className="w-4 h-4 text-rose-600 font-bold" />}
                   <button
-                    onClick={(e) => handleDelete(addr.id, e)}
+                    onClick={e => handleDelete(addr.id, e)}
+                    aria-label={`Delete address ${addr.name}`}
                     className="text-gray-300 hover:text-rose-600 p-1 transition-colors"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>
-              <p className="text-xs text-gray-600 font-medium leading-relaxed">{addr.address}, {addr.locality}</p>
-              <p className="text-xs text-gray-600 font-medium">{addr.city}, {addr.state} - {addr.pincode}</p>
+              <p className="text-xs text-gray-600 font-medium leading-relaxed">
+                {addr.address}
+                {addr.locality ? `, ${addr.locality}` : ''}
+              </p>
+              <p className="text-xs text-gray-600 font-medium">
+                {addr.city}, {addr.state} - {addr.pincode}
+              </p>
               <p className="text-xs font-bold text-gray-800 mt-2">Mobile: {addr.mobile}</p>
             </div>
           );
@@ -110,41 +137,27 @@ export const AddressManager: React.FC<AddressManagerProps> = ({
 
       {/* Add New Address Form */}
       {showAddForm && (
-        <form onSubmit={handleCreate} className="bg-gray-50 border border-gray-200 p-4 rounded-xl space-y-3 animate-in fade-in">
+        <form
+          onSubmit={handleCreate}
+          className="bg-gray-50 border border-gray-200 p-4 rounded-xl space-y-3 animate-in fade-in"
+        >
           <h4 className="text-xs font-extrabold text-gray-900 uppercase">Add New Address Details</h4>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <input
-              type="text"
-              required
-              placeholder="Full Name *"
-              value={formData.name}
-              onChange={e => setFormData({ ...formData, name: e.target.value })}
-              className="bg-white border border-gray-200 p-2.5 rounded-lg focus:outline-none focus:border-rose-500 font-medium"
-            />
-            <input
-              type="tel"
-              required
-              placeholder="10-digit Mobile Number *"
-              value={formData.mobile}
-              onChange={e => setFormData({ ...formData, mobile: e.target.value })}
-              className="bg-white border border-gray-200 p-2.5 rounded-lg focus:outline-none focus:border-rose-500 font-medium"
-            />
-            <input
-              type="text"
-              required
-              placeholder="PIN Code (e.g. 560001) *"
-              value={formData.pincode}
-              onChange={e => setFormData({ ...formData, pincode: e.target.value })}
-              className="bg-white border border-gray-200 p-2.5 rounded-lg focus:outline-none focus:border-rose-500 font-medium"
-            />
-            <input
-              type="text"
-              required
-              placeholder="Locality / Area *"
-              value={formData.locality}
-              onChange={e => setFormData({ ...formData, locality: e.target.value })}
-              className="bg-white border border-gray-200 p-2.5 rounded-lg focus:outline-none focus:border-rose-500 font-medium"
-            />
+            {field('name', 'Full Name *', { autoComplete: 'name' })}
+            {field('mobile', '10-digit Mobile Number *', {
+              type: 'tel',
+              inputMode: 'numeric',
+              maxLength: 10,
+              autoComplete: 'tel-national',
+            })}
+            {field('pincode', 'PIN Code *', {
+              inputMode: 'numeric',
+              maxLength: 6,
+              autoComplete: 'postal-code',
+            })}
+            {field('locality', 'Locality / Area', { required: false })}
+            {field('city', 'City *', { autoComplete: 'address-level2' })}
+            {field('state', 'State *', { autoComplete: 'address-level1' })}
           </div>
           <textarea
             required
@@ -169,11 +182,20 @@ export const AddressManager: React.FC<AddressManagerProps> = ({
               </label>
             ))}
           </div>
+          {errors.length > 0 && (
+            <ul role="alert" className="text-[11px] font-bold text-rose-600 space-y-0.5">
+              {errors.map(m => (
+                <li key={m}>{m}</li>
+              ))}
+            </ul>
+          )}
           <div className="flex gap-2 pt-2">
             <button
               type="submit"
-              className="px-5 py-2 bg-rose-600 text-white font-bold text-xs uppercase rounded-lg shadow hover:bg-rose-700 cursor-pointer"
+              disabled={saving}
+              className="px-5 py-2 bg-rose-600 text-white font-bold text-xs uppercase rounded-lg shadow hover:bg-rose-700 cursor-pointer disabled:opacity-60 flex items-center gap-1.5"
             >
+              {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />}
               Save & Deliver Here
             </button>
             {addresses.length > 0 && (
@@ -188,7 +210,6 @@ export const AddressManager: React.FC<AddressManagerProps> = ({
           </div>
         </form>
       )}
-
     </div>
   );
 };

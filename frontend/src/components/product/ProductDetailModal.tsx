@@ -18,7 +18,7 @@ import { Product } from '@/types';
 import { Modal } from '@/components/ui/Modal';
 import { useAppDispatch } from '@/store/hooks';
 import { useGetProductQuery } from '@/api/productsApi';
-import { setIsCartOpen } from '@/store/slices/cartSlice';
+import { setIsCartOpen } from '@/store/slices/uiSlice';
 import { useIsWishlisted, useShopActions } from '@/hooks/useShopActions';
 import { formatPrice } from '@/utils/format';
 
@@ -69,12 +69,16 @@ const ProductDetail: React.FC<{ product: Product; onClose: () => void }> = ({ pr
   const { addItemToCart, toggleWishlistItem } = useShopActions();
 
   const [activeImage, setActiveImage] = useState(product.images[0] ?? '');
-  const [selectedSize, setSelectedSize] = useState<string | null>(product.sizes.length === 1 ? product.sizes[0] : null);
+  const [selectedSize, setSelectedSize] = useState<string | null>(
+    product.sizes.length === 1 ? product.sizes[0] : null,
+  );
   const [sizeError, setSizeError] = useState(false);
   const [pincode, setPincode] = useState('');
   const [pincodeStatus, setPincodeStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [showSizeGuide, setShowSizeGuide] = useState(false);
   const [addedToBag, setAddedToBag] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
 
   const handlePincodeCheck = (e: React.FormEvent) => {
     e.preventDefault();
@@ -85,13 +89,18 @@ const ProductDetail: React.FC<{ product: Product; onClose: () => void }> = ({ pr
     );
   };
 
-  const handleAdd = () => {
+  const handleAdd = async () => {
     // Like Myntra, require an explicit size choice instead of silently picking the first one.
     if (!selectedSize) {
       setSizeError(true);
       return;
     }
-    if (addItemToCart(product, selectedSize)) setAddedToBag(true);
+    setAdding(true);
+    setAddError(null);
+    const result = await addItemToCart(product, selectedSize);
+    setAdding(false);
+    if (result.ok) setAddedToBag(true);
+    else if (result.message) setAddError(result.message);
   };
 
   const goToBag = () => {
@@ -139,10 +148,18 @@ const ProductDetail: React.FC<{ product: Product; onClose: () => void }> = ({ pr
                 aria-label={`View image ${idx + 1}`}
                 aria-pressed={activeImage === img}
                 className={`w-16 h-20 shrink-0 rounded-lg overflow-hidden border-2 transition-all ${
-                  activeImage === img ? 'border-rose-600 ring-2 ring-rose-200' : 'border-gray-200 opacity-70 hover:opacity-100'
+                  activeImage === img
+                    ? 'border-rose-600 ring-2 ring-rose-200'
+                    : 'border-gray-200 opacity-70 hover:opacity-100'
                 }`}
               >
-                <img src={img} alt="" loading="lazy" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
+                <img
+                  src={img}
+                  alt=""
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover"
+                />
               </button>
             ))}
           </div>
@@ -156,7 +173,8 @@ const ProductDetail: React.FC<{ product: Product; onClose: () => void }> = ({ pr
           <p className="text-sm font-medium text-gray-500 mt-1">{product.title}</p>
           <div className="mt-3 flex items-center gap-2">
             <span className="bg-emerald-50 text-emerald-800 font-extrabold text-xs px-2.5 py-1 rounded-md border border-emerald-200 flex items-center gap-1">
-              {product.rating} <Star className="w-3.5 h-3.5 fill-emerald-600 text-emerald-600" aria-label="stars" />
+              {product.rating}{' '}
+              <Star className="w-3.5 h-3.5 fill-emerald-600 text-emerald-600" aria-label="stars" />
             </span>
             <span className="text-xs text-gray-400 font-semibold">
               ({product.ratingsCount.toLocaleString('en-IN')} Ratings)
@@ -172,8 +190,12 @@ const ProductDetail: React.FC<{ product: Product; onClose: () => void }> = ({ pr
             <span className="text-2xl font-black text-gray-900">{formatPrice(product.price)}</span>
             {product.originalPrice > product.price && (
               <>
-                <span className="text-sm text-gray-400 line-through">MRP {formatPrice(product.originalPrice)}</span>
-                <span className="text-sm font-extrabold text-rose-600">({product.discountPercentage}% OFF)</span>
+                <span className="text-sm text-gray-400 line-through">
+                  MRP {formatPrice(product.originalPrice)}
+                </span>
+                <span className="text-sm font-extrabold text-rose-600">
+                  ({product.discountPercentage}% OFF)
+                </span>
               </>
             )}
           </div>
@@ -244,11 +266,13 @@ const ProductDetail: React.FC<{ product: Product; onClose: () => void }> = ({ pr
               onClick={goToBag}
               className="flex-1 py-3.5 rounded-xl font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer bg-emerald-600 text-white hover:bg-emerald-700"
             >
-              <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> Go to Bag <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> Go to Bag{' '}
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </button>
           ) : (
             <button
               onClick={handleAdd}
+              disabled={adding || product.stock === 0}
               className="flex-1 py-3.5 rounded-xl font-extrabold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer bg-rose-600 text-white hover:bg-rose-700"
             >
               <ShoppingBag className="w-4 h-4" aria-hidden="true" /> Add to Bag
@@ -264,13 +288,28 @@ const ProductDetail: React.FC<{ product: Product; onClose: () => void }> = ({ pr
                 : 'border-gray-200 text-gray-800 hover:border-rose-500 hover:text-rose-600'
             }`}
           >
-            <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-current text-rose-600' : ''}`} aria-hidden="true" />
+            <Heart
+              className={`w-4 h-4 ${isWishlisted ? 'fill-current text-rose-600' : ''}`}
+              aria-hidden="true"
+            />
             <span>{isWishlisted ? 'Wishlisted' : 'Wishlist'}</span>
           </button>
         </div>
 
+        {addError && (
+          <p role="alert" className="text-xs font-bold text-rose-600 -mt-3">
+            {addError}
+          </p>
+        )}
+        {product.stock === 0 && (
+          <p className="text-xs font-bold text-gray-500 -mt-3">Currently out of stock</p>
+        )}
+
         {/* Pincode Checker */}
-        <form onSubmit={handlePincodeCheck} className="bg-gray-50 p-4 rounded-xl border border-gray-100 space-y-2">
+        <form
+          onSubmit={handlePincodeCheck}
+          className="bg-gray-50 p-4 rounded-xl border border-gray-100 space-y-2"
+        >
           <div className="flex items-center gap-2 text-xs font-extrabold text-gray-900 uppercase">
             <Truck className="w-4 h-4 text-rose-600" aria-hidden="true" />
             <span>Delivery Options</span>

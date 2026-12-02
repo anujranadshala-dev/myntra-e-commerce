@@ -12,7 +12,8 @@ const BANNERS = [
     eyebrow: "THE SUMMER COLLECTIVE '24",
     title: 'Vogue',
     titleItalic: 'Redefined',
-    subtitle: 'Discover the intersection of high-street performance and runway aesthetics. Curated for the bold.',
+    subtitle:
+      'Discover the intersection of high-street performance and runway aesthetics. Curated for the bold.',
     tag: '50% - 80% OFF',
     category: 'Women' as Category,
     img: 'https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&q=80&w=1200',
@@ -53,16 +54,13 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({ onSelectCategory }) => {
 
   return (
     <div className="relative w-full bg-white border border-[#eaeaec] overflow-hidden mb-8 font-sans grid grid-cols-1 lg:grid-cols-12 min-h-[420px] shadow-xs">
-      
       {/* Left Editorial Text Column */}
       <div className="lg:col-span-7 p-8 sm:p-12 lg:p-16 flex flex-col justify-center relative z-10 bg-white">
         {/* Soft Background Accent Panel */}
         <div className="absolute top-0 right-0 w-48 h-full bg-[#f5f5f6] z-0 opacity-60 hidden sm:block" />
 
         <div className="relative z-10 space-y-4">
-          <p className="uppercase tracking-[4px] text-xs font-black text-[#ff3f6c]">
-            {banner.eyebrow}
-          </p>
+          <p className="uppercase tracking-[4px] text-xs font-black text-[#ff3f6c]">{banner.eyebrow}</p>
 
           <h1 className="font-editorial text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-black text-[#282c3f] leading-[0.9] tracking-tight">
             {banner.title} <br />
@@ -94,10 +92,17 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({ onSelectCategory }) => {
               key={b.id}
               onClick={() => setCurrentIdx(idx)}
               className={`w-14 h-18 overflow-hidden transition-all border-2 ${
-                currentIdx === idx ? 'border-[#ff3f6c] scale-105 shadow-md' : 'border-[#eaeaec] opacity-60 hover:opacity-100'
+                currentIdx === idx
+                  ? 'border-[#ff3f6c] scale-105 shadow-md'
+                  : 'border-[#eaeaec] opacity-60 hover:opacity-100'
               }`}
             >
-              <img src={b.img} alt={b.title} referrerPolicy="no-referrer" className="w-full h-full object-cover" />
+              <img
+                src={b.img}
+                alt={b.title}
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
+              />
             </button>
           ))}
         </div>
@@ -129,8 +134,6 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({ onSelectCategory }) => {
           </button>
         </div>
       </div>
-
     </div>
   );
 };
-

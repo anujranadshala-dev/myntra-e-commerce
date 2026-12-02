@@ -3,24 +3,22 @@ import { Link, useNavigate } from 'react-router';
 import { Heart, X, Trash2, ShoppingBag } from 'lucide-react';
 import { Product } from '@/types';
 import { Modal } from '@/components/ui/Modal';
-import { useAppDispatch, useAppSelector } from '@/store/hooks';
-import { removeFromWishlist } from '@/store/slices/wishlistSlice';
-import { useShopActions } from '@/hooks/useShopActions';
+import { useShopActions, useWishlist } from '@/hooks/useShopActions';
 import { formatPrice } from '@/utils/format';
 
 /** Route component for /wishlist. */
 export const WishlistModal: React.FC = () => {
-  const dispatch = useAppDispatch();
   const navigate = useNavigate();
-  const wishlist = useAppSelector(state => state.wishlist.items);
-  const { addItemToCart } = useShopActions();
+  const { data, isLoading } = useWishlist();
+  const wishlist = data?.products ?? [];
+  const { addItemToCart, toggleWishlistItem } = useShopActions();
 
   const close = () => navigate('/');
 
   const handleMoveToBag = (product: Product) => {
     // A size is required. Only skip the size picker when there's exactly one option.
     if (product.sizes.length === 1) {
-      if (addItemToCart(product, product.sizes[0])) dispatch(removeFromWishlist(product.id));
+      void addItemToCart(product, product.sizes[0]).then(r => r.ok && toggleWishlistItem(product));
     } else {
       navigate(`/product/${product.slug}`);
     }
@@ -36,14 +34,20 @@ export const WishlistModal: React.FC = () => {
             My Wishlist <span className="text-xs text-rose-600">({wishlist.length} Items)</span>
           </p>
         </div>
-        <button onClick={close} aria-label="Close wishlist" className="p-1 text-gray-400 hover:text-gray-700 rounded-lg">
+        <button
+          onClick={close}
+          aria-label="Close wishlist"
+          className="p-1 text-gray-400 hover:text-gray-700 rounded-lg"
+        >
           <X className="w-5 h-5" />
         </button>
       </div>
 
       {/* Content */}
       <div className="p-4 sm:p-6 overflow-y-auto space-y-4 flex-1">
-        {wishlist.length === 0 ? (
+        {isLoading ? (
+          <p className="py-16 text-center text-xs text-gray-500">Loading…</p>
+        ) : wishlist.length === 0 ? (
           <div className="py-16 text-center space-y-4">
             <div className="w-16 h-16 bg-rose-50 text-rose-500 rounded-full flex items-center justify-center mx-auto">
               <Heart className="w-8 h-8" aria-hidden="true" />
@@ -75,7 +79,7 @@ export const WishlistModal: React.FC = () => {
                     />
                   </Link>
                   <button
-                    onClick={() => dispatch(removeFromWishlist(product.id))}
+                    onClick={() => toggleWishlistItem(product)}
                     aria-label={`Remove ${product.title} from wishlist`}
                     className="absolute top-2 right-2 w-7 h-7 bg-white/90 hover:bg-white text-gray-500 hover:text-rose-600 rounded-full flex items-center justify-center shadow"
                   >

@@ -17,6 +17,9 @@ import { User } from '../src/modules/users/user.model.js';
 import { RefreshToken } from '../src/modules/auth/refreshToken.model.js';
 import { Product, type CATEGORIES } from '../src/modules/products/product.model.js';
 import { slugify } from '../src/modules/products/product.service.js';
+import { Cart } from '../src/modules/cart/cart.model.js';
+import { Order } from '../src/modules/orders/order.model.js';
+import { Wishlist } from '../src/modules/wishlist/wishlist.js';
 
 type Category = (typeof CATEGORIES)[number];
 
@@ -26,6 +29,8 @@ if (env.NODE_ENV === 'production') {
 }
 
 const TARGET = Number(process.env.SEED_PRODUCTS ?? 2000);
+const ORDER_COUNT = Number(process.env.SEED_ORDERS ?? 900);
+const HISTORY_DAYS = 90;
 
 // ---------- deterministic PRNG (mulberry32) ----------
 let seed = 20261201;
@@ -276,13 +281,124 @@ function generateProduct(sellerId: mongoose.Types.ObjectId) {
   };
 }
 
+const CITIES = [
+  ['Bengaluru', 'Karnataka', '560001'],
+  ['Mumbai', 'Maharashtra', '400001'],
+  ['New Delhi', 'Delhi', '110001'],
+  ['Hyderabad', 'Telangana', '500001'],
+  ['Chennai', 'Tamil Nadu', '600001'],
+  ['Pune', 'Maharashtra', '411001'],
+] as const;
+
+/**
+ * Historical orders for the dashboards: weekly seasonality (weekend peaks), a mild upward trend,
+ * popular products selling more often, and realistic lifecycles (old orders delivered, recent ones in transit,
+ * about 6% cancelled). Inserted directly as history. Live checkout always goes through the order service.
+ */
+async function seedOrderHistory(demoShopperId: mongoose.Types.ObjectId) {
+  const shopperPw = await bcrypt.hash('password123', 4);
+  const shoppers = await User.insertMany(
+    Array.from({ length: 60 }, (_, i) => ({
+      name: `Shopper ${i + 1}`,
+      email: `shopper${i + 1}@example.com`,
+      passwordHash: shopperPw,
+      role: 'user',
+      createdAt: new Date(now - between(0, HISTORY_DAYS) * DAY),
+    })),
+    { lean: true },
+  );
+  const customerIds = [demoShopperId, ...shoppers.map(s => s._id)];
+
+  // Weight towards popular products: the top 300 by ratings make up most sales.
+  const pool = await Product.find({ isActive: true }).sort({ ratingsCount: -1 }).limit(300).lean();
+  const pickProduct = () => pool[Math.floor(Math.pow(rand(), 2.2) * pool.length)];
+
+  const docs = [];
+  for (let i = 0; i < ORDER_COUNT; i++) {
+    const ageDays = Math.floor(Math.pow(rand(), 0.85) * HISTORY_DAYS); // slightly more recent orders (growth)
+    const createdAt = new Date(now - ageDays * DAY - between(0, DAY - 1));
+    const weekday = createdAt.getDay();
+    if (weekday !== 0 && weekday !== 6 && rand() < 0.3) continue; // weekend-heavy demand
+
+    const lines = Array.from({ length: rand() < 0.7 ? 1 : between(2, 3) }, () => {
+      const p = pickProduct();
+      return {
+        productId: p._id,
+        sellerId: p.sellerId,
+        title: p.title,
+        brand: p.brand,
+        slug: p.slug,
+        image: p.images[0],
+        size: pick(p.sizes.length ? p.sizes : ['One Size']),
+        price: p.price,
+        originalPrice: p.originalPrice,
+        quantity: rand() < 0.85 ? 1 : 2,
+      };
+    });
+    const subtotal = lines.reduce((sum, l) => sum + l.price * l.quantity, 0);
+    const totalMRP = lines.reduce((sum, l) => sum + l.originalPrice * l.quantity, 0);
+    const deliveryFee = subtotal >= 999 ? 0 : 99;
+    const method = rand() < 0.62 ? 'RAZORPAY' : 'COD';
+
+    const flow = ['PLACED', 'PROCESSING', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED'] as const;
+    const progressed = Math.min(flow.length - 1, Math.floor(ageDays / 1.2)); // ~1 step per day
+    const cancelled = rand() < 0.06;
+    const status = cancelled ? 'CANCELLED' : flow[progressed];
+    const paid = method === 'RAZORPAY' ? !cancelled || rand() < 0.5 : status === 'DELIVERED';
+    const history = (cancelled ? ['PLACED', 'CANCELLED'] : flow.slice(0, progressed + 1)).map((st, step) => ({
+      status: st,
+      at: new Date(createdAt.getTime() + step * 1.1 * DAY),
+    }));
+    const [city, state, pincode] = pick(CITIES);
+
+    docs.push({
+      orderNumber: `MYN-SEED-${String(i).padStart(5, '0')}`,
+      userId: pick(customerIds),
+      items: lines,
+      shippingAddress: {
+        name: 'Customer',
+        mobile: '9876543210',
+        pincode,
+        address: 'Seed address',
+        locality: '',
+        city,
+        state,
+        type: 'Home',
+      },
+      pricing: {
+        totalMRP,
+        discountOnMRP: totalMRP - subtotal,
+        subtotal,
+        couponCode: null,
+        couponDiscount: 0,
+        deliveryFee,
+        totalAmount: subtotal + deliveryFee,
+      },
+      payment: {
+        method,
+        status: cancelled ? (paid ? 'REFUND_PENDING' : 'CANCELLED') : paid ? 'PAID' : 'PENDING',
+        provider: method === 'RAZORPAY' ? 'mock' : undefined,
+        paidAt: paid ? createdAt : undefined,
+      },
+      status,
+      statusHistory: history,
+      estimatedDeliveryDate: new Date(createdAt.getTime() + 4 * DAY),
+      createdAt,
+      updatedAt: history[history.length - 1].at,
+    });
+  }
+  await Order.insertMany(docs, { lean: true });
+  return docs.length;
+}
+
 async function main() {
   const started = performance.now();
   await connectDatabase(env.MONGODB_URI);
   console.log(`Seeding ${mongoose.connection.name}…`);
 
-  await Promise.all([User.deleteMany({}), Product.deleteMany({}), RefreshToken.deleteMany({})]);
-  await Promise.all([User.syncIndexes(), Product.syncIndexes(), RefreshToken.syncIndexes()]);
+  const models = [User, Product, RefreshToken, Cart, Wishlist, Order] as const;
+  await Promise.all(models.map(m => (m as typeof User).deleteMany({})));
+  await Promise.all(models.map(m => (m as typeof User).syncIndexes()));
 
   const hash = (pw: string) => bcrypt.hash(pw, env.BCRYPT_ROUNDS);
   const [shopper, seller, admin] = await User.create([
@@ -333,11 +449,14 @@ async function main() {
     );
   }
 
+  const orders = await seedOrderHistory(shopper._id);
+
   const [products, brands] = await Promise.all([Product.countDocuments(), Product.distinct('brand')]);
   console.log(`\n✔ Seeded in ${Math.round(performance.now() - started)} ms`);
   console.log(
     `  ${products} products · ${brands.length} brands · indexes: ${(await Product.listIndexes()).length}`,
   );
+  console.log(`  ${orders} historical orders over ${HISTORY_DAYS} days (for the analytics dashboards)`);
   console.log('  Demo accounts:');
   console.log(`    shopper  ${shopper.email} / password123`);
   console.log(`    seller   ${seller.email} / seller1234`);

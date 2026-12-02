@@ -14,7 +14,8 @@
     "test:watch": "vitest",
     "db:dev": "tsx scripts/dev-db.ts",
     "seed": "tsx --env-file-if-exists=.env scripts/seed.ts",
-    "db:explain": "tsx --env-file-if-exists=.env scripts/explain.ts"
+    "db:explain": "tsx --env-file-if-exists=.env scripts/explain.ts",
+    "search:sync": "tsx --env-file-if-exists=.env scripts/search-indexes.ts"
   },
   "type": "module",
   "dependencies": {

@@ -67,12 +67,17 @@ export const AuthModal: React.FC = () => {
           M
         </div>
         <p className="text-lg font-black uppercase tracking-tight">Login or Signup</p>
-        <p className="text-xs text-rose-100 font-medium">Get access to your Orders, Wishlist & Recommendations</p>
+        <p className="text-xs text-rose-100 font-medium">
+          Get access to your Orders, Wishlist & Recommendations
+        </p>
       </div>
 
       <div className="p-6 space-y-5">
         {/* Mode Switcher */}
-        <div role="tablist" className="flex border-b border-gray-100 font-extrabold text-xs uppercase tracking-wider">
+        <div
+          role="tablist"
+          className="flex border-b border-gray-100 font-extrabold text-xs uppercase tracking-wider"
+        >
           {(['login', 'register'] as const).map(m => (
             <button
               key={m}

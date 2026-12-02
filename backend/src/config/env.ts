@@ -34,6 +34,27 @@ const envSchema = z.object({
   /** 'lax' when the web app and API share a site (proxy/rewrite); 'none' for cross-site (requires HTTPS). */
   COOKIE_SAMESITE: z.enum(['lax', 'strict', 'none']).default('lax'),
   BCRYPT_ROUNDS: z.coerce.number().int().min(4).max(15).default(12),
+
+  // --- Payments ---
+  // Leave the Razorpay keys empty to use the built-in mock gateway (dev/test). Use rzp_test_* keys for Razorpay test mode.
+  RAZORPAY_KEY_ID: z
+    .string()
+    .optional()
+    .transform(v => v || undefined),
+  RAZORPAY_KEY_SECRET: z
+    .string()
+    .optional()
+    .transform(v => v || undefined),
+  RAZORPAY_WEBHOOK_SECRET: z
+    .string()
+    .optional()
+    .transform(v => v || undefined),
+  /** Unpaid online orders release their reserved stock after this long. */
+  PENDING_ORDER_TTL_MINUTES: z.coerce.number().int().min(1).default(15),
+
+  // --- Search ---
+  /** auto: use Atlas Search if the products_search index exists, otherwise the native text index. */
+  SEARCH_ENGINE: z.enum(['auto', 'atlas', 'native']).default('auto'),
 });
 
 export type Env = z.infer<typeof envSchema>;

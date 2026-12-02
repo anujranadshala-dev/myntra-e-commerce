@@ -16,19 +16,28 @@ export const ProductCard: React.FC<ProductCardProps> = memo(({ product }) => {
   const [isHovered, setIsHovered] = useState(false);
   const [selectedSize, setSelectedSize] = useState<string>(product.sizes[0] ?? 'M');
   const [addedSuccess, setAddedSuccess] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
 
   const isWishlisted = useIsWishlisted(product.id);
   const { addItemToCart, toggleWishlistItem } = useShopActions();
 
   // Clear the "Added" state with a timer that's cleaned up if the card unmounts.
   useEffect(() => {
-    if (!addedSuccess) return;
-    const t = setTimeout(() => setAddedSuccess(false), ADDED_FEEDBACK_MS);
+    if (!addedSuccess && !addError) return;
+    const t = setTimeout(() => {
+      setAddedSuccess(false);
+      setAddError(null);
+    }, ADDED_FEEDBACK_MS);
     return () => clearTimeout(t);
-  }, [addedSuccess]);
+  }, [addedSuccess, addError]);
 
-  const handleQuickAdd = () => {
-    if (addItemToCart(product, selectedSize)) setAddedSuccess(true);
+  const handleQuickAdd = async () => {
+    setAdding(true);
+    const result = await addItemToCart(product, selectedSize);
+    setAdding(false);
+    if (result.ok) setAddedSuccess(true);
+    else if (result.message) setAddError(result.message);
   };
 
   const imageSrc = (isHovered && product.images[1]) || product.images[0];
@@ -83,14 +92,18 @@ export const ProductCard: React.FC<ProductCardProps> = memo(({ product }) => {
         {/* Quick Size Selector. Shown on hover, and also on keyboard focus for accessibility. */}
         <div
           className={`absolute inset-x-0 bottom-0 bg-white/95 backdrop-blur-md p-3 border-t border-[#eaeaec] transition-all duration-200 focus-within:opacity-100 focus-within:translate-y-0 ${
-            isHovered ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none focus-within:pointer-events-auto'
+            isHovered
+              ? 'opacity-100 translate-y-0'
+              : 'opacity-0 translate-y-2 pointer-events-none focus-within:pointer-events-auto'
           }`}
         >
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] font-black uppercase tracking-wider text-[#9496a2]">Select Size</span>
+            <span className="text-[10px] font-black uppercase tracking-wider text-[#9496a2]">
+              Select Size
+            </span>
             <button
               onClick={handleQuickAdd}
-              disabled={addedSuccess}
+              disabled={addedSuccess || adding}
               className={`px-3 py-1 text-xs font-black tracking-wider uppercase transition-all flex items-center gap-1 cursor-pointer ${
                 addedSuccess ? 'bg-emerald-700 text-white' : 'bg-[#ff3f6c] hover:bg-[#282c3f] text-white'
               }`}
@@ -106,6 +119,11 @@ export const ProductCard: React.FC<ProductCardProps> = memo(({ product }) => {
               )}
             </button>
           </div>
+          {addError && (
+            <p role="alert" className="text-[10px] font-bold text-rose-600 mb-1">
+              {addError}
+            </p>
+          )}
           <div className="flex flex-wrap gap-1" role="radiogroup" aria-label="Size">
             {product.sizes.map(sz => (
               <button
@@ -129,7 +147,9 @@ export const ProductCard: React.FC<ProductCardProps> = memo(({ product }) => {
       {/* Card Details */}
       <Link to={`/product/${product.slug}`} className="p-3.5 flex flex-col flex-1 justify-between bg-white">
         <div>
-          <h3 className="font-extrabold text-xs uppercase tracking-wider text-[#282c3f] truncate">{product.brand}</h3>
+          <h3 className="font-extrabold text-xs uppercase tracking-wider text-[#282c3f] truncate">
+            {product.brand}
+          </h3>
           <p className="text-xs text-[#696b79] font-medium truncate mt-0.5">{product.title}</p>
         </div>
 
@@ -140,7 +160,9 @@ export const ProductCard: React.FC<ProductCardProps> = memo(({ product }) => {
               <span className="text-xs text-[#9496a2] line-through font-medium">
                 {formatPrice(product.originalPrice)}
               </span>
-              <span className="text-[11px] font-extrabold text-[#ff3f6c]">({product.discountPercentage}% OFF)</span>
+              <span className="text-[11px] font-extrabold text-[#ff3f6c]">
+                ({product.discountPercentage}% OFF)
+              </span>
             </>
           )}
         </div>
