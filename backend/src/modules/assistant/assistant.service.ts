@@ -3,7 +3,7 @@ import { env } from '../../config/env.js';
 import { logger } from '../../lib/logger.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { User } from '../users/user.model.js';
-import { getChatModel, type ChatMessage, type ChatPart } from './llm.js';
+import { getChatModel, QuotaExhaustedError, type ChatMessage, type ChatPart } from './llm.js';
 import { buildSystemPrompt } from './prompt.js';
 import { ChatSession } from './session.model.js';
 import { executeTool, toolSpecs, type ToolContext, type UiEvent } from './tools.js';
@@ -93,6 +93,7 @@ export async function runChat({ sessionId, message, ctx, signal, emit }: ChatInp
       const parts: ChatPart[] = [];
       let text = '';
       let raw: unknown;
+      let usedModel: string | undefined;
       const calls: { id: string; name: string; args: Record<string, unknown> }[] = [];
 
       for await (const ev of model.stream({
@@ -108,6 +109,7 @@ export async function runChat({ sessionId, message, ctx, signal, emit }: ChatInp
           calls.push(ev);
         } else {
           raw = ev.raw;
+          usedModel = ev.model;
           usage.inputTokens += ev.usage?.inputTokens ?? 0;
           usage.outputTokens += ev.usage?.outputTokens ?? 0;
         }
@@ -115,7 +117,7 @@ export async function runChat({ sessionId, message, ctx, signal, emit }: ChatInp
 
       if (text) parts.push({ type: 'text', text });
       for (const c of calls) parts.push({ type: 'tool_call', ...c });
-      const assistantMsg: StoredMessage = { role: 'assistant', parts, raw };
+      const assistantMsg: StoredMessage = { role: 'assistant', parts, raw, model: usedModel };
       turn.push(assistantMsg);
 
       if (calls.length === 0) break; // final answer
@@ -152,6 +154,14 @@ export async function runChat({ sessionId, message, ctx, signal, emit }: ChatInp
   } catch (err) {
     if (signal?.aborted) {
       log.info({ sessionId: session._id }, 'Client aborted the stream');
+    } else if (err instanceof QuotaExhaustedError) {
+      const hours = Math.ceil(err.retryAfterMs / 3_600_000);
+      log.warn({ retryAfterMs: err.retryAfterMs }, 'All assistant models are out of quota');
+      emit({
+        type: 'error',
+        code: 'RATE_LIMITED',
+        message: `Myra has reached today's free AI usage limit. Please try again in about ${hours} hour${hours === 1 ? '' : 's'}. Search and the rest of the store still work.`,
+      });
     } else {
       log.error({ err, sessionId: session._id }, 'Assistant turn failed');
       emit({

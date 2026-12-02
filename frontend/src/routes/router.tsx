@@ -19,6 +19,10 @@ const AdminDashboard = lazy(() =>
   import('@/components/admin/AdminDashboard').then(m => ({ default: m.AdminDashboard })),
 );
 
+const ProfilePage = lazy(() =>
+  import('@/components/profile/ProfilePage').then(m => ({ default: m.ProfilePage })),
+);
+
 const RouteFallback = () => (
   <div role="status" className="fixed inset-0 z-50 flex items-center justify-center bg-black/30">
     <Loader2 className="w-8 h-8 animate-spin text-white" aria-label="Loading" />
@@ -39,6 +43,16 @@ export const router = createBrowserRouter([
             element: (
               <RequireAuth>
                 <WishlistModal />
+              </RequireAuth>
+            ),
+          },
+          {
+            path: 'profile',
+            element: (
+              <RequireAuth>
+                <Suspense fallback={<RouteFallback />}>
+                  <ProfilePage />
+                </Suspense>
               </RequireAuth>
             ),
           },

@@ -83,7 +83,12 @@ assistantRouter.get('/status', async (_req, res) => {
   const model = getChatModel();
   sendSuccess(res, {
     enabled: !!model,
-    model: model ? env.GEMINI_CHAT_MODEL : null,
+    model: model ? env.GEMINI_CHAT_MODEL.split(',')[0].trim() : null,
+    fallbackModels: model
+      ? env.GEMINI_CHAT_MODEL.split(',')
+          .slice(1)
+          .map(m => m.trim())
+      : [],
     embeddingModel: env.GEMINI_API_KEY ? env.GEMINI_EMBEDDING_MODEL : null,
     vectorBackend: getVectorBackend(),
     embeddedProducts: await Product.countDocuments({ isActive: true, 'embedding.0': { $exists: true } }),

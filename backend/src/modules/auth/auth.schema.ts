@@ -61,6 +61,24 @@ export const AuthResponse = z
 export type RegisterInput = z.infer<typeof RegisterBody>;
 export type LoginInput = z.infer<typeof LoginBody>;
 
+export const ChangePasswordBody = z
+  .object({ currentPassword: z.string().min(1, 'Enter your current password'), newPassword: password })
+  .refine(v => v.currentPassword !== v.newPassword, {
+    path: ['newPassword'],
+    message: 'New password must be different from the current one',
+  })
+  .openapi('ChangePasswordRequest');
+export type ChangePasswordInput = z.infer<typeof ChangePasswordBody>;
+
+export const DeleteAccountBody = z
+  .object({
+    password: z.string().min(1, 'Enter your password'),
+    // Typed confirmation: a deliberate step, so an account is never deleted by an accidental click.
+    confirm: z.literal('DELETE', { message: 'Type DELETE to confirm' }),
+  })
+  .openapi('DeleteAccountRequest');
+export type DeleteAccountInput = z.infer<typeof DeleteAccountBody>;
+
 // ---------- OpenAPI ----------
 
 registry.registerComponent('securitySchemes', 'bearerAuth', {

@@ -112,6 +112,11 @@ export const shopApi = baseApi.injectEndpoints({
       transformResponse: unwrap<Address[]>,
       onQueryStarted: writeAddresses,
     }),
+    updateAddress: build.mutation<Address[], { id: string } & AddressInput>({
+      query: ({ id, ...body }) => ({ url: `/users/me/addresses/${id}`, method: 'PUT', body }),
+      transformResponse: unwrap<Address[]>,
+      onQueryStarted: writeAddresses,
+    }),
     deleteAddress: build.mutation<Address[], string>({
       query: id => ({ url: `/users/me/addresses/${id}`, method: 'DELETE' }),
       transformResponse: unwrap<Address[]>,
@@ -228,6 +233,7 @@ export const {
   useSetWishlistedMutation,
   useGetAddressesQuery,
   useAddAddressMutation,
+  useUpdateAddressMutation,
   useDeleteAddressMutation,
   usePlaceOrderMutation,
   useVerifyPaymentMutation,

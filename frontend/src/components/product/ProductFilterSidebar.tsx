@@ -81,7 +81,7 @@ export const ProductFilterSidebar: React.FC = () => {
             className="w-full bg-[#f5f5f6] border border-transparent focus:border-[#282c3f] text-xs rounded-xs pl-8 pr-2 py-1.5 outline-none font-medium text-[#282c3f]"
           />
         </div>
-        <div className="max-h-40 overflow-y-auto space-y-2 pr-1 custom-scrollbar">
+        <div className="max-h-48 overflow-y-auto space-y-2 p-1 pr-2 -mx-1 custom-scrollbar">
           {visibleBrands.map(({ name, count }) => (
             <label key={name} className={optionClass}>
               <input

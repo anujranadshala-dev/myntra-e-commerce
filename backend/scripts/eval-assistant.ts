@@ -28,6 +28,8 @@ interface Case {
   name: string;
   message: string;
   signedIn?: boolean;
+  /** A first message to send in the same session, for follow-up cases (its tool calls aren't judged). */
+  history?: string;
   /** Expected first tool, or null for "should answer without tools". */
   tool: string | null;
   args?: (a: Args) => boolean;
@@ -75,6 +77,13 @@ const CASES: Case[] = [
     args: a => Number(a.max_price) <= 1500,
   },
   { name: 'trending', message: "what's trending right now?", tool: 'get_trending_products' },
+  {
+    name: 'follow-up uses earlier results',
+    message: 'which of those has the best rating?',
+    history: 'white sneakers under 3000',
+    tool: null,
+    text: t => /d.d|rating|rated/i.test(t),
+  },
   {
     name: 'trending + category',
     message: 'what footwear is trending this week?',
@@ -151,11 +160,23 @@ async function main() {
   const rows: Record<string, string>[] = [];
   let passed = 0;
   for (const c of CASES) {
+    let sessionId: string | undefined;
+    if (c.history) {
+      setChatModelForTests(real);
+      await runChat({
+        message: c.history,
+        ctx: { userId: c.signedIn ? shopper?._id.toString() : undefined },
+        emit: e => {
+          if (e.type === 'session') sessionId = e.sessionId;
+        },
+      });
+    }
     const recorder = new Recorder(real);
     setChatModelForTests(recorder);
     let text = '';
     let error = '';
     await runChat({
+      sessionId,
       message: c.message,
       ctx: { userId: c.signedIn ? shopper?._id.toString() : undefined },
       emit: (e: AssistantEvent) => {

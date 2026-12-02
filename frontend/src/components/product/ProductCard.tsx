@@ -4,6 +4,7 @@ import { Heart, Star, ShoppingBag, Check } from 'lucide-react';
 import { Product } from '@/types';
 import { useIsWishlisted, useShopActions } from '@/hooks/useShopActions';
 import { formatPrice } from '@/utils/format';
+import { ProductImage } from '@/components/ui/ProductImage';
 
 interface ProductCardProps {
   product: Product;
@@ -51,12 +52,12 @@ export const ProductCard: React.FC<ProductCardProps> = memo(({ product }) => {
       {/* Image Container */}
       <div className="relative aspect-[3/4] bg-[#f5f5f6] overflow-hidden">
         <Link to={`/product/${product.slug}`} aria-label={`${product.brand} ${product.title}`}>
-          <img
+          <ProductImage
             src={imageSrc}
             alt={product.title}
+            brand={product.brand}
             loading="lazy"
             decoding="async"
-            referrerPolicy="no-referrer"
             className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
           />
         </Link>

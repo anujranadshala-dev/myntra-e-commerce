@@ -5,7 +5,16 @@ import { createRateLimiter } from '../../middleware/rateLimit.js';
 import { validate } from '../../middleware/validate.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { sendSuccess } from '../../utils/response.js';
-import { LoginBody, RegisterBody, type LoginInput, type RegisterInput } from './auth.schema.js';
+import {
+  ChangePasswordBody,
+  DeleteAccountBody,
+  LoginBody,
+  RegisterBody,
+  type ChangePasswordInput,
+  type DeleteAccountInput,
+  type LoginInput,
+  type RegisterInput,
+} from './auth.schema.js';
 import * as authService from './auth.service.js';
 import { revokeRefreshToken } from './token.service.js';
 
@@ -71,3 +80,34 @@ authRouter.post('/logout', async (req, res) => {
 authRouter.get('/me', requireAuth, async (req, res) => {
   sendSuccess(res, await authService.getUserById(req.auth!.userId));
 });
+
+/**
+ * Change password: requires the current one, revokes every session (other devices are signed out),
+ * then starts a fresh session for this device.
+ */
+authRouter.post(
+  '/change-password',
+  requireAuth,
+  credentialsLimiter,
+  validate({ body: ChangePasswordBody }),
+  async (req, res) => {
+    const { currentPassword, newPassword } = req.body as ChangePasswordInput;
+    sendSession(
+      res,
+      await authService.changePassword(req.auth!.userId, currentPassword, newPassword, clientInfo(req)),
+    );
+  },
+);
+
+/** Permanently delete the account (password + typed confirmation). Clears the session cookie. */
+authRouter.delete(
+  '/account',
+  requireAuth,
+  credentialsLimiter,
+  validate({ body: DeleteAccountBody }),
+  async (req, res) => {
+    await authService.deleteAccount(req.auth!.userId, (req.body as DeleteAccountInput).password);
+    res.clearCookie(REFRESH_COOKIE, cookieOptions());
+    res.status(204).end();
+  },
+);

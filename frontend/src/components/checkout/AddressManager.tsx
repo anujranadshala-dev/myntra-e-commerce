@@ -10,6 +10,9 @@ interface AddressManagerProps {
   /** Persists via the API. Resolves to the updated list, or rejects with field errors. */
   onAddAddress: (input: AddressInput) => Promise<Address[]>;
   onDeleteAddress: (id: string) => Promise<unknown>;
+  /** Wording differs between checkout ("deliver here") and the profile page ("default address"). */
+  title?: string;
+  submitLabel?: string;
 }
 
 const EMPTY_FORM: AddressInput = {
@@ -29,6 +32,8 @@ export const AddressManager: React.FC<AddressManagerProps> = ({
   onSelectAddress,
   onAddAddress,
   onDeleteAddress,
+  title = 'Select Delivery Address',
+  submitLabel = 'Save & Deliver Here',
 }) => {
   const [showAddForm, setShowAddForm] = useState(addresses.length === 0);
   const [formData, setFormData] = useState<AddressInput>(EMPTY_FORM);
@@ -77,9 +82,7 @@ export const AddressManager: React.FC<AddressManagerProps> = ({
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h3 className="text-xs font-extrabold uppercase tracking-wider text-gray-900">
-          Select Delivery Address
-        </h3>
+        <h3 className="text-xs font-extrabold uppercase tracking-wider text-gray-900">{title}</h3>
         {!showAddForm && (
           <button
             onClick={() => setShowAddForm(true)}
@@ -196,7 +199,7 @@ export const AddressManager: React.FC<AddressManagerProps> = ({
               className="px-5 py-2 bg-rose-600 text-white font-bold text-xs uppercase rounded-lg shadow hover:bg-rose-700 cursor-pointer disabled:opacity-60 flex items-center gap-1.5"
             >
               {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />}
-              Save & Deliver Here
+              {submitLabel}
             </button>
             {addresses.length > 0 && (
               <button
