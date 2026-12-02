@@ -1,0 +1,42 @@
+name: Assistant evals
+
+# Live-model evals cost API quota, so they run on demand (Actions → Assistant evals → Run workflow),
+# e.g. after changing the system prompt or tool descriptions. Needs the GEMINI_API_KEY repository secret.
+on:
+  workflow_dispatch:
+    inputs:
+      embed_limit:
+        description: Products to embed before evaluating
+        default: "150"
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      MONGODB_URI: mongodb://127.0.0.1:27017/myntra_evals?replicaSet=rs0
+      JWT_ACCESS_SECRET: ci-evals-secret-that-is-longer-than-32-characters
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      SEARCH_ENGINE: native
+      SEED_PRODUCTS: "1500"
+      SEED_ORDERS: "300"
+      EMBED_LIMIT: ${{ inputs.embed_limit }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - name: Start MongoDB (replica set)
+        run: |
+          npx tsx scripts/dev-db.ts &
+          for i in $(seq 1 90); do nc -z 127.0.0.1 27017 && break; sleep 2; done
+      - run: npx tsx scripts/seed.ts
+      - run: npx tsx scripts/embed-products.ts
+      - name: Run evals (fails below the pass-rate threshold)
+        run: npx tsx scripts/eval-assistant.ts

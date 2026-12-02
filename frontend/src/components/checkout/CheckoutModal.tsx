@@ -149,7 +149,7 @@ export const CheckoutModal: React.FC = () => {
       >
         <div className="p-4 sm:p-6 border-b border-gray-100 flex items-center justify-between bg-white">
           <div className="flex items-center gap-2">
-            <Lock className="w-5 h-5 text-emerald-600" aria-hidden="true" />
+            <Lock className="w-5 h-5 text-emerald-700" aria-hidden="true" />
             <p className="text-base font-extrabold text-gray-900 uppercase tracking-tight">
               Secure Checkout & Payment
             </p>
@@ -157,7 +157,7 @@ export const CheckoutModal: React.FC = () => {
           <button
             onClick={close}
             aria-label="Close checkout"
-            className="p-1 text-gray-400 hover:text-gray-700 rounded-lg"
+            className="p-1 text-gray-500 hover:text-gray-700 rounded-lg"
           >
             <X className="w-5 h-5" />
           </button>
@@ -165,7 +165,7 @@ export const CheckoutModal: React.FC = () => {
 
         <div className="p-4 sm:p-6 overflow-y-auto space-y-6 flex-1">
           {addressesLoading ? (
-            <Loader2 className="w-5 h-5 animate-spin text-rose-600" aria-label="Loading addresses" />
+            <Loader2 className="w-5 h-5 animate-spin text-rose-700" aria-label="Loading addresses" />
           ) : (
             <AddressManager
               addresses={addresses}
@@ -220,7 +220,7 @@ export const CheckoutModal: React.FC = () => {
           {errorMessage && (
             <p
               role="alert"
-              className="text-xs font-bold text-rose-600 bg-rose-50 p-3 rounded-lg border border-rose-200"
+              className="text-xs font-bold text-rose-700 bg-rose-50 p-3 rounded-lg border border-rose-200"
             >
               {errorMessage}
             </p>
@@ -229,8 +229,8 @@ export const CheckoutModal: React.FC = () => {
 
         <div className="p-4 sm:p-6 border-t border-gray-100 bg-white flex items-center justify-between gap-4">
           <div>
-            <span className="text-[10px] font-extrabold uppercase text-gray-400 block">Total Payable</span>
-            <span className="text-xl font-black text-rose-600">
+            <span className="text-[10px] font-extrabold uppercase text-gray-500 block">Total Payable</span>
+            <span className="text-xl font-black text-rose-700">
               {summary ? formatPrice(summary.totalAmount) : '–'}
             </span>
           </div>

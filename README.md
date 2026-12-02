@@ -1,50 +1,119 @@
-# Myntra Clone: Full-stack E-commerce + AI Shopping Assistant
+# Myntra Clone: Full-stack E-commerce with an AI Shopping Assistant
 
-A production-style fashion e-commerce platform built on the MERN stack with TypeScript end to end.
+A production-style fashion store built with the MERN stack and TypeScript end to end. It has server-owned
+pricing, race-safe checkout with MongoDB transactions, Razorpay payments, Atlas Search, sales analytics,
+and **Myra**, a Gemini-powered shopping assistant that searches the catalogue, tracks orders and fills
+your bag through tool calling.
 
-> 🚧 Work in progress. See the [roadmap](#roadmap).
+**Live demo:** _add your Vercel URL here_ · **API docs:** _`<render-url>/api/docs`_ · **Demo video:** _add link_
+
+> Demo logins: shopper `john@example.com / password123` · seller `seller@example.com / seller1234` · admin `john@admin.com / admin1234`
+
+---
+
+## Highlights
+
+|                                     |                                                                                                                                                                                                                               |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 🧠 **AI assistant (Gemini)**        | Tool calling over the real store APIs. Hybrid **vector + keyword retrieval** fused with Reciprocal Rank Fusion. Answers stream over **SSE**. Add-to-cart needs the shopper's confirmation. Guardrails, 16-case **live evals** |
+| 🔒 **Checkout that can't oversell** | Stock reserved in a **multi-document transaction** with conditional decrements. A test fires two concurrent purchases of the last unit and asserts exactly one wins                                                           |
+| 💳 **Payments**                     | Razorpay order → **HMAC-verified** payment → idempotent webhook. **Idempotency keys** stop duplicate orders. Unpaid orders expire and release stock                                                                           |
+| ⚡ **Indexing that's measured**     | ESR-ordered compound, **partial**, multikey, TTL and text indexes. A category listing went from **20,000 documents examined → 24** (`npm run db:explain`), and tests assert the query plans                                   |
+| 🔎 **Search**                       | Atlas Search (fuzzy, boosted, autocomplete, facets) with automatic fallback to native text search                                                                                                                             |
+| 📊 **Analytics**                    | One `$facet` aggregation per dashboard: GMV, revenue, AOV, cancellation rate, IST day buckets, top products, low stock                                                                                                        |
+| 🔐 **Auth**                         | Short-lived JWT plus a rotating httpOnly refresh cookie with **reuse detection**. bcrypt, RBAC, rate limiting                                                                                                                 |
+| ✅ **Tested at every layer**        | 114 API tests (real in-memory MongoDB) · 10 frontend unit tests · **15 Playwright E2E** flows including **axe accessibility** audits · live LLM evals                                                                         |
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    SPA["React 19 SPA<br/>RTK Query · React Router<br/>lazy admin + chat chunks"]
+  end
+  subgraph Vercel
+    CDN["Static assets + CDN"]
+  end
+  subgraph Render["Render (Node 22)"]
+    API["Express 5 API<br/>Zod validation · JWT/RBAC<br/>OpenAPI docs"]
+    AG["Assistant agent loop<br/>tools · SSE"]
+    JOB["Order-expiry job"]
+  end
+  subgraph Atlas["MongoDB Atlas"]
+    DB[("Collections<br/>transactions")]
+    SEARCH["Atlas Search<br/>+ Vector Search"]
+  end
+  GEM["Gemini<br/>chat + embeddings"]
+  RZP["Razorpay"]
+
+  SPA -->|"/api/* (same-origin rewrite)"| CDN --> API
+  API --> DB
+  API --> SEARCH
+  AG --> GEM
+  AG --> API
+  API <-->|"orders · HMAC webhooks"| RZP
+  JOB --> DB
+```
 
 ## Tech stack
 
-| Layer    | Tech                                                                                                                        |
-| -------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Frontend | React 19, TypeScript, Vite, Redux Toolkit, React Router 7, Tailwind CSS 4                                                   |
-| Backend  | Node 22, Express 5, TypeScript, Mongoose 9, Zod 4, Pino                                                                     |
-| Database | MongoDB: replica set (transactions), aggregation analytics, Atlas Search (native fallback); Vector Search for the assistant |
-| API docs | OpenAPI 3.1 generated from Zod schemas, served with Swagger UI                                                              |
-| Quality  | ESLint, Prettier, Vitest, Supertest, in-memory MongoDB for integration tests, GitHub Actions CI                             |
-| Ops      | Multi-stage Docker image (non-root, healthcheck), docker-compose, graceful shutdown                                         |
+| Layer    | Tech                                                                                                 |
+| -------- | ---------------------------------------------------------------------------------------------------- |
+| Frontend | React 19, TypeScript, Vite, Redux Toolkit + RTK Query, React Router 7, Tailwind CSS 4, Recharts      |
+| Backend  | Node 22, Express 5, TypeScript, Mongoose 9, Zod 4, Pino, @google/genai                               |
+| Data     | MongoDB replica set (transactions), aggregation pipelines, Atlas Search, Atlas Vector Search         |
+| Quality  | Vitest, Supertest, mongodb-memory-server, Playwright, axe-core, ESLint, Prettier, GitHub Actions     |
+| Ops      | Docker (multi-stage, non-root), Render Blueprint, Vercel, health/readiness probes, graceful shutdown |
 
 ## Repository layout
 
 ```
-frontend/   React SPA                      → see frontend/README.md
-backend/    REST API (/api/v1)             → see backend/README.md
-docker-compose.yml                          MongoDB replica set + API
-.github/workflows/ci.yml                    lint · typecheck · test · build (both apps) + Docker build
+frontend/                React SPA             → frontend/README.md
+  e2e/                   Playwright specs (isolated stack: own DB, API and web server)
+backend/                 REST API (/api/v1)    → backend/README.md (design decisions, indexes, payments, AI)
+docs/DEPLOYMENT.md       Atlas + Render + Vercel, step by step
+render.yaml              Render Blueprint for the API
+.github/workflows/       CI (lint · typecheck · unit · API · E2E · Docker) + on-demand assistant evals
+docker-compose.yml       MongoDB replica set + API
 ```
 
-## Quick start
+## Run it locally
 
 ```bash
-# 1. Database (pick one)
-cd backend && npm install && npm run db:dev     # zero-install local MongoDB (keep it running), or:
-docker compose up mongo                          # or use a free MongoDB Atlas cluster
+# 1. Database: zero-install local MongoDB replica set (keep this terminal open)
+cd backend && npm install && npm run db:dev
 
-# 2. API  → http://localhost:5000/api/docs
-cd backend && cp .env.example .env               # then set JWT_ACCESS_SECRET
-npm run seed && npm run dev
+# 2. API → http://localhost:5000/api/docs
+cp .env.example .env            # set JWT_ACCESS_SECRET; optionally GEMINI_API_KEY for the assistant
+npm run seed                    # demo users, 2,000 products, 90 days of orders
+npm run embed                   # optional: embeddings for the assistant's semantic search
+npm run dev
 
-# 3. Web  → http://localhost:3000  (proxies /api to the backend)
-cd frontend && npm install && npm run dev
+# 3. Web → http://localhost:3000
+cd ../frontend && npm install && npm run dev
 ```
 
-## Roadmap
+## Testing
 
-- [x] **Phase 0**: Frontend cleanup: routing, slice-based state, bug fixes, lint and tests
-- [x] **Phase 1**: Backend foundation: Express 5 + TS, config validation, logging, error envelope, security middleware, OpenAPI, health probes, Docker, CI
-- [x] **Phase 2**: Auth (JWT + rotating refresh cookie with reuse detection, RBAC) + products API with compound/partial/text indexes (a listing query went from examining 20,000 documents to 24)
-- [x] **Phase 3**: Server-side cart/wishlist/addresses, checkout with stock reserved in MongoDB transactions (race-tested), Razorpay + webhooks with HMAC verification, idempotency keys, order state machine, auto-expiry of unpaid orders
-- [x] **Phase 4**: Atlas Search (fuzzy, boosted, autocomplete, facets) with automatic native fallback; store and seller analytics with `$facet` aggregations (IST day buckets, partial and multikey indexes); trending products; code-split admin charts
-- [x] **Phase 5**: AI shopping assistant (Gemini): tool calling over the real store APIs, hybrid vector + keyword retrieval (RRF), SSE streaming, human-in-the-loop add-to-cart, guardrails, offline tests + live evals
-- [ ] **Phase 6**: E2E tests, deployment, performance write-up (`explain()` before/after indexes)
+| Layer                 | Command                                | What it proves                                                                                                                                                    |
+| --------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| API integration (114) | `cd backend && npm test`               | Auth flows, RBAC, transactions under concurrency, payment signatures, webhook idempotency, query plans, analytics maths, the assistant loop with a scripted model |
+| Frontend unit (10)    | `cd frontend && npm test`              | Token-refresh de-duplication, SSE parsing across chunk boundaries, cache resets on logout                                                                         |
+| End-to-end (15)       | `cd frontend && npm run e2e`           | Real browser: browse, search, deep links, COD and online checkout, declined payment, seller dashboard, mobile layout, **WCAG 2.1 AA (axe)**                       |
+| LLM evals (16)        | `cd backend && npm run eval:assistant` | Tool choice and arguments on real Gemini, refusals (off-topic, prompt extraction, PINs)                                                                           |
+
+## Deploy
+
+See **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**. It takes about 45 minutes on free tiers (Atlas M0, Render, Vercel).
+
+## How it was built
+
+| Phase | Scope                                                                                                                   |
+| ----- | ----------------------------------------------------------------------------------------------------------------------- |
+| 0     | Frontend cleanup: routing, slice-based state, bug fixes, lint and tests                                                 |
+| 1     | Backend foundation: config validation, error envelope, logging, security middleware, OpenAPI, health probes, Docker, CI |
+| 2     | Auth (JWT + rotating refresh with reuse detection, RBAC) and products API with measured indexes                         |
+| 3     | Server-side cart, wishlist and addresses; transactional checkout; Razorpay + webhooks; idempotency; order state machine |
+| 4     | Atlas Search with fallback; aggregation analytics; trending; code-split charts                                          |
+| 5     | AI shopping assistant: tools, hybrid retrieval, streaming, guardrails, evals                                            |
+| 6     | Playwright E2E + accessibility fixes, deployment config, CI E2E job, documentation                                      |

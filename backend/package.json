@@ -17,7 +17,8 @@
     "db:explain": "tsx --env-file-if-exists=.env scripts/explain.ts",
     "search:sync": "tsx --env-file-if-exists=.env scripts/search-indexes.ts",
     "embed": "tsx --env-file-if-exists=.env scripts/embed-products.ts",
-    "eval:assistant": "tsx --env-file-if-exists=.env scripts/eval-assistant.ts"
+    "eval:assistant": "tsx --env-file-if-exists=.env scripts/eval-assistant.ts",
+    "db:indexes": "tsx --env-file-if-exists=.env scripts/sync-indexes.ts"
   },
   "type": "module",
   "dependencies": {

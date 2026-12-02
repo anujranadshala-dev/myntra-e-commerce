@@ -83,7 +83,7 @@ export const AddressManager: React.FC<AddressManagerProps> = ({
         {!showAddForm && (
           <button
             onClick={() => setShowAddForm(true)}
-            className="text-xs font-bold text-rose-600 hover:underline flex items-center gap-1 cursor-pointer"
+            className="text-xs font-bold text-rose-700 hover:underline flex items-center gap-1 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" /> Add New Address
           </button>
@@ -112,11 +112,11 @@ export const AddressManager: React.FC<AddressManagerProps> = ({
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
-                  {isSelected && <Check className="w-4 h-4 text-rose-600 font-bold" />}
+                  {isSelected && <Check className="w-4 h-4 text-rose-700 font-bold" />}
                   <button
                     onClick={e => handleDelete(addr.id, e)}
                     aria-label={`Delete address ${addr.name}`}
-                    className="text-gray-300 hover:text-rose-600 p-1 transition-colors"
+                    className="text-gray-300 hover:text-rose-700 p-1 transition-colors"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -176,14 +176,14 @@ export const AddressManager: React.FC<AddressManagerProps> = ({
                   name="addrType"
                   checked={formData.type === type}
                   onChange={() => setFormData({ ...formData, type })}
-                  className="text-rose-600 focus:ring-rose-500"
+                  className="text-rose-700 focus:ring-rose-500"
                 />
                 <span>{type}</span>
               </label>
             ))}
           </div>
           {errors.length > 0 && (
-            <ul role="alert" className="text-[11px] font-bold text-rose-600 space-y-0.5">
+            <ul role="alert" className="text-[11px] font-bold text-rose-700 space-y-0.5">
               {errors.map(m => (
                 <li key={m}>{m}</li>
               ))}

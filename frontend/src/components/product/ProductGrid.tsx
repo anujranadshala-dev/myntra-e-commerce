@@ -50,7 +50,7 @@ export const ProductGrid: React.FC = () => {
           </h2>
           {filters.search && (
             <p className="text-xs text-gray-500 mt-0.5">
-              Showing results for "<span className="font-semibold text-rose-600">{filters.search}</span>"
+              Showing results for "<span className="font-semibold text-rose-700">{filters.search}</span>"
             </p>
           )}
         </div>
@@ -75,7 +75,7 @@ export const ProductGrid: React.FC = () => {
       {/* Active Filter Chips */}
       {(hasActiveFilters || priceFiltered) && (
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-gray-400 font-bold uppercase text-[10px]">Active Filters:</span>
+          <span className="text-gray-500 font-bold uppercase text-[10px]">Active Filters:</span>
           {filters.search && (
             <Chip label={`"${filters.search}"`} onRemove={() => dispatch(setFilters({ search: '' }))} />
           )}
@@ -108,7 +108,7 @@ export const ProductGrid: React.FC = () => {
           )}
           <button
             onClick={() => dispatch(resetFilters())}
-            className="text-[11px] font-bold text-gray-500 hover:text-rose-600 underline ml-2 cursor-pointer"
+            className="text-[11px] font-bold text-gray-500 hover:text-rose-700 underline ml-2 cursor-pointer"
           >
             Clear All
           </button>

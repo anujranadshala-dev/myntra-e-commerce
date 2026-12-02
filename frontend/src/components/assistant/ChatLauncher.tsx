@@ -20,7 +20,7 @@ export const ChatLauncher: React.FC = () => {
           fallback={
             open ? (
               <div className="fixed bottom-24 right-4 sm:right-6 z-40 w-12 h-12 bg-white rounded-full shadow-lg flex items-center justify-center">
-                <Loader2 className="w-5 h-5 animate-spin text-rose-600" aria-label="Loading assistant" />
+                <Loader2 className="w-5 h-5 animate-spin text-rose-700" aria-label="Loading assistant" />
               </div>
             ) : null
           }

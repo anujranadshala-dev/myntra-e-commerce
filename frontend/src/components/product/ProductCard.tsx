@@ -67,15 +67,15 @@ export const ProductCard: React.FC<ProductCardProps> = memo(({ product }) => {
           aria-label={isWishlisted ? 'Remove from wishlist' : 'Save to wishlist'}
           className={`absolute top-3 right-3 w-8 h-8 flex items-center justify-center transition-all shadow-xs cursor-pointer ${
             isWishlisted
-              ? 'bg-[#ff3f6c] text-white'
-              : 'bg-white/90 backdrop-blur-sm text-[#282c3f] hover:text-[#ff3f6c] hover:bg-white'
+              ? 'bg-[#d81b55] text-white'
+              : 'bg-white/90 backdrop-blur-sm text-[#282c3f] hover:text-[#d81b55] hover:bg-white'
           }`}
         >
           <Heart className={`w-4 h-4 ${isWishlisted ? 'fill-current' : ''}`} />
         </button>
 
         {product.isTrending && (
-          <span className="absolute top-3 left-3 bg-[#ff3f6c] text-white font-extrabold text-[9px] uppercase tracking-widest px-2 py-0.5 shadow-xs">
+          <span className="absolute top-3 left-3 bg-[#d81b55] text-white font-extrabold text-[9px] uppercase tracking-widest px-2 py-0.5 shadow-xs">
             Editorial Pick
           </span>
         )}
@@ -83,7 +83,7 @@ export const ProductCard: React.FC<ProductCardProps> = memo(({ product }) => {
         <div className="absolute bottom-3 left-3 bg-white/90 backdrop-blur-sm px-2 py-1 flex items-center gap-1 text-[11px] font-extrabold text-[#282c3f] border border-[#eaeaec]">
           <span>{product.rating}</span>
           <Star className="w-3 h-3 fill-amber-400 text-amber-400" aria-label="stars" />
-          <span className="text-[#9496a2] font-normal" aria-hidden="true">
+          <span className="text-[#696b79] font-normal" aria-hidden="true">
             |
           </span>
           <span className="text-[#696b79] font-medium">{product.ratingsCount}</span>
@@ -98,14 +98,14 @@ export const ProductCard: React.FC<ProductCardProps> = memo(({ product }) => {
           }`}
         >
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] font-black uppercase tracking-wider text-[#9496a2]">
+            <span className="text-[10px] font-black uppercase tracking-wider text-[#696b79]">
               Select Size
             </span>
             <button
               onClick={handleQuickAdd}
               disabled={addedSuccess || adding}
               className={`px-3 py-1 text-xs font-black tracking-wider uppercase transition-all flex items-center gap-1 cursor-pointer ${
-                addedSuccess ? 'bg-emerald-700 text-white' : 'bg-[#ff3f6c] hover:bg-[#282c3f] text-white'
+                addedSuccess ? 'bg-emerald-700 text-white' : 'bg-[#d81b55] hover:bg-[#282c3f] text-white'
               }`}
             >
               {addedSuccess ? (
@@ -120,7 +120,7 @@ export const ProductCard: React.FC<ProductCardProps> = memo(({ product }) => {
             </button>
           </div>
           {addError && (
-            <p role="alert" className="text-[10px] font-bold text-rose-600 mb-1">
+            <p role="alert" className="text-[10px] font-bold text-rose-700 mb-1">
               {addError}
             </p>
           )}
@@ -133,7 +133,7 @@ export const ProductCard: React.FC<ProductCardProps> = memo(({ product }) => {
                 onClick={() => setSelectedSize(sz)}
                 className={`px-2 py-0.5 text-[10px] font-extrabold border transition-colors cursor-pointer ${
                   selectedSize === sz
-                    ? 'border-[#ff3f6c] bg-rose-50 text-[#ff3f6c]'
+                    ? 'border-[#d81b55] bg-rose-50 text-[#d81b55]'
                     : 'border-[#eaeaec] text-[#282c3f] hover:border-[#282c3f]'
                 }`}
               >
@@ -157,10 +157,10 @@ export const ProductCard: React.FC<ProductCardProps> = memo(({ product }) => {
           <span className="font-black text-sm text-[#282c3f]">{formatPrice(product.price)}</span>
           {product.originalPrice > product.price && (
             <>
-              <span className="text-xs text-[#9496a2] line-through font-medium">
+              <span className="text-xs text-[#696b79] line-through font-medium">
                 {formatPrice(product.originalPrice)}
               </span>
-              <span className="text-[11px] font-extrabold text-[#ff3f6c]">
+              <span className="text-[11px] font-extrabold text-[#d81b55]">
                 ({product.discountPercentage}% OFF)
               </span>
             </>

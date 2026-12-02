@@ -29,15 +29,15 @@ export const WishlistModal: React.FC = () => {
       {/* Header */}
       <div className="p-4 sm:p-6 border-b border-gray-100 flex items-center justify-between bg-white">
         <div className="flex items-center gap-2">
-          <Heart className="w-5 h-5 text-rose-600 fill-rose-600" aria-hidden="true" />
+          <Heart className="w-5 h-5 text-rose-700 fill-rose-600" aria-hidden="true" />
           <p className="text-base font-extrabold text-gray-900 uppercase tracking-tight">
-            My Wishlist <span className="text-xs text-rose-600">({wishlist.length} Items)</span>
+            My Wishlist <span className="text-xs text-rose-700">({wishlist.length} Items)</span>
           </p>
         </div>
         <button
           onClick={close}
           aria-label="Close wishlist"
-          className="p-1 text-gray-400 hover:text-gray-700 rounded-lg"
+          className="p-1 text-gray-500 hover:text-gray-700 rounded-lg"
         >
           <X className="w-5 h-5" />
         </button>
@@ -81,7 +81,7 @@ export const WishlistModal: React.FC = () => {
                   <button
                     onClick={() => toggleWishlistItem(product)}
                     aria-label={`Remove ${product.title} from wishlist`}
-                    className="absolute top-2 right-2 w-7 h-7 bg-white/90 hover:bg-white text-gray-500 hover:text-rose-600 rounded-full flex items-center justify-center shadow"
+                    className="absolute top-2 right-2 w-7 h-7 bg-white/90 hover:bg-white text-gray-500 hover:text-rose-700 rounded-full flex items-center justify-center shadow"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -94,7 +94,7 @@ export const WishlistModal: React.FC = () => {
                     <div className="flex items-center gap-1.5 mt-1">
                       <span className="font-bold text-xs text-gray-900">{formatPrice(product.price)}</span>
                       {product.originalPrice > product.price && (
-                        <span className="text-[10px] text-gray-400 line-through">
+                        <span className="text-[10px] text-gray-500 line-through">
                           {formatPrice(product.originalPrice)}
                         </span>
                       )}

@@ -35,7 +35,7 @@ export const ProductDetailModal: React.FC = () => {
     return (
       <Modal onClose={close} title="Loading product" maxWidth="max-w-md">
         <div className="p-16 flex justify-center" role="status">
-          <Loader2 className="w-8 h-8 animate-spin text-rose-600" aria-label="Loading" />
+          <Loader2 className="w-8 h-8 animate-spin text-rose-700" aria-label="Loading" />
         </div>
       </Modal>
     );
@@ -174,9 +174,9 @@ const ProductDetail: React.FC<{ product: Product; onClose: () => void }> = ({ pr
           <div className="mt-3 flex items-center gap-2">
             <span className="bg-emerald-50 text-emerald-800 font-extrabold text-xs px-2.5 py-1 rounded-md border border-emerald-200 flex items-center gap-1">
               {product.rating}{' '}
-              <Star className="w-3.5 h-3.5 fill-emerald-600 text-emerald-600" aria-label="stars" />
+              <Star className="w-3.5 h-3.5 fill-emerald-600 text-emerald-700" aria-label="stars" />
             </span>
-            <span className="text-xs text-gray-400 font-semibold">
+            <span className="text-xs text-gray-500 font-semibold">
               ({product.ratingsCount.toLocaleString('en-IN')} Ratings)
             </span>
           </div>
@@ -190,16 +190,16 @@ const ProductDetail: React.FC<{ product: Product; onClose: () => void }> = ({ pr
             <span className="text-2xl font-black text-gray-900">{formatPrice(product.price)}</span>
             {product.originalPrice > product.price && (
               <>
-                <span className="text-sm text-gray-400 line-through">
+                <span className="text-sm text-gray-500 line-through">
                   MRP {formatPrice(product.originalPrice)}
                 </span>
-                <span className="text-sm font-extrabold text-rose-600">
+                <span className="text-sm font-extrabold text-rose-700">
                   ({product.discountPercentage}% OFF)
                 </span>
               </>
             )}
           </div>
-          <p className="text-[11px] text-emerald-600 font-bold mt-1">inclusive of all taxes</p>
+          <p className="text-[11px] text-emerald-700 font-bold mt-1">inclusive of all taxes</p>
         </div>
 
         {/* Size Selector */}
@@ -211,7 +211,7 @@ const ProductDetail: React.FC<{ product: Product; onClose: () => void }> = ({ pr
             <button
               onClick={() => setShowSizeGuide(open => !open)}
               aria-expanded={showSizeGuide}
-              className="text-xs font-bold text-rose-600 hover:underline flex items-center gap-1 cursor-pointer"
+              className="text-xs font-bold text-rose-700 hover:underline flex items-center gap-1 cursor-pointer"
             >
               <Ruler className="w-3.5 h-3.5" aria-hidden="true" /> Size Chart
             </button>
@@ -230,7 +230,7 @@ const ProductDetail: React.FC<{ product: Product; onClose: () => void }> = ({ pr
                 }}
                 className={`min-w-12 h-12 px-2 rounded-xl text-xs font-bold border-2 transition-all cursor-pointer ${
                   selectedSize === size
-                    ? 'border-rose-600 bg-rose-50 text-rose-600 shadow-sm'
+                    ? 'border-rose-600 bg-rose-50 text-rose-700 shadow-sm'
                     : sizeError
                       ? 'border-rose-300 text-gray-700'
                       : 'border-gray-200 text-gray-700 hover:border-gray-400'
@@ -241,7 +241,7 @@ const ProductDetail: React.FC<{ product: Product; onClose: () => void }> = ({ pr
             ))}
           </div>
           {sizeError && (
-            <p role="alert" className="text-[11px] font-bold text-rose-600 mt-2">
+            <p role="alert" className="text-[11px] font-bold text-rose-700 mt-2">
               Please select a size
             </p>
           )}
@@ -284,12 +284,12 @@ const ProductDetail: React.FC<{ product: Product; onClose: () => void }> = ({ pr
             aria-pressed={isWishlisted}
             className={`px-5 py-3.5 rounded-xl border-2 font-extrabold text-xs uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer ${
               isWishlisted
-                ? 'border-rose-500 bg-rose-50 text-rose-600'
-                : 'border-gray-200 text-gray-800 hover:border-rose-500 hover:text-rose-600'
+                ? 'border-rose-500 bg-rose-50 text-rose-700'
+                : 'border-gray-200 text-gray-800 hover:border-rose-500 hover:text-rose-700'
             }`}
           >
             <Heart
-              className={`w-4 h-4 ${isWishlisted ? 'fill-current text-rose-600' : ''}`}
+              className={`w-4 h-4 ${isWishlisted ? 'fill-current text-rose-700' : ''}`}
               aria-hidden="true"
             />
             <span>{isWishlisted ? 'Wishlisted' : 'Wishlist'}</span>
@@ -297,7 +297,7 @@ const ProductDetail: React.FC<{ product: Product; onClose: () => void }> = ({ pr
         </div>
 
         {addError && (
-          <p role="alert" className="text-xs font-bold text-rose-600 -mt-3">
+          <p role="alert" className="text-xs font-bold text-rose-700 -mt-3">
             {addError}
           </p>
         )}
@@ -311,12 +311,12 @@ const ProductDetail: React.FC<{ product: Product; onClose: () => void }> = ({ pr
           className="bg-gray-50 p-4 rounded-xl border border-gray-100 space-y-2"
         >
           <div className="flex items-center gap-2 text-xs font-extrabold text-gray-900 uppercase">
-            <Truck className="w-4 h-4 text-rose-600" aria-hidden="true" />
+            <Truck className="w-4 h-4 text-rose-700" aria-hidden="true" />
             <span>Delivery Options</span>
           </div>
           <div className="flex gap-2">
             <div className="relative flex-1">
-              <MapPin className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-3" aria-hidden="true" />
+              <MapPin className="w-3.5 h-3.5 text-gray-500 absolute left-3 top-3" aria-hidden="true" />
               <input
                 type="text"
                 inputMode="numeric"
@@ -339,7 +339,7 @@ const ProductDetail: React.FC<{ product: Product; onClose: () => void }> = ({ pr
             <p
               role="status"
               className={`text-[11px] font-semibold flex items-center gap-1 mt-1 ${
-                pincodeStatus.ok ? 'text-emerald-700' : 'text-rose-600'
+                pincodeStatus.ok ? 'text-emerald-700' : 'text-rose-700'
               }`}
             >
               {pincodeStatus.ok ? (
@@ -358,7 +358,7 @@ const ProductDetail: React.FC<{ product: Product; onClose: () => void }> = ({ pr
             <dl className="grid grid-cols-2 gap-2 text-xs">
               {Object.entries(product.specifications).map(([key, val]) => (
                 <div key={key} className="bg-gray-50 p-2.5 rounded-lg border border-gray-100">
-                  <dt className="text-[10px] uppercase font-bold text-gray-400">{key}</dt>
+                  <dt className="text-[10px] uppercase font-bold text-gray-500">{key}</dt>
                   <dd className="font-semibold text-gray-800">{val}</dd>
                 </div>
               ))}

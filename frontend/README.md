@@ -47,3 +47,23 @@ that works with the back button.
 - On logout or session expiry the whole API cache is wiped (store listener), so the next user on the same browser never sees the previous user's data.
 
 Demo accounts (after `npm run seed` in `backend/`): `john@example.com / password123` · `seller@example.com / seller1234` · `john@admin.com / admin1234`
+
+## End-to-end tests (Playwright)
+
+```bash
+npx playwright install chromium   # once
+npm run e2e                       # or: npm run e2e:ui
+```
+
+`playwright.config.ts` starts an **isolated stack**: its own MongoDB replica set (port 27555), a freshly seeded
+API (5055) and Vite (3055). Runs never touch your dev data and need no API keys: the mock payment gateway is
+used and the assistant is disabled. 15 flows cover browsing, search, deep links, COD and online checkout,
+a declined payment, the seller dashboard, the route guard, mobile layout, and **axe accessibility audits**
+(WCAG 2.1 A/AA, failing on serious or critical findings).
+
+On failure, the HTML report includes traces, screenshots and videos (`npx playwright show-report`). CI uploads them as an artifact.
+
+### Accessibility fixes the audits drove
+
+- Text colours raised to ≥ 4.5:1 contrast. The brand pink `#ff3f6c` (3.40:1) became `#d81b55` (4.99:1 on white, 4.54:1 on rose-50). The secondary grey, orange accent, gray-400, emerald-600 and rose-600 text moved to their nearest passing shades.
+- Icon-only carousel arrows got accessible names. The logo link's accessible name now matches its visible text.

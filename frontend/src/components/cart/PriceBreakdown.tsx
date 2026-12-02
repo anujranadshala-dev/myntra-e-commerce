@@ -38,7 +38,7 @@ export const PriceBreakdown: React.FC<{ summary: PriceSummary; title?: string }>
     <hr className="border-gray-200" />
     <div className="flex justify-between text-sm font-extrabold text-gray-900 pt-1">
       <span>Total Amount</span>
-      <span className="text-rose-600">{formatPrice(summary.totalAmount)}</span>
+      <span className="text-rose-700">{formatPrice(summary.totalAmount)}</span>
     </div>
   </div>
 );
