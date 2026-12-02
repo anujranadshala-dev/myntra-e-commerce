@@ -55,6 +55,22 @@ const envSchema = z.object({
   // --- Search ---
   /** auto: use Atlas Search if the products_search index exists, otherwise the native text index. */
   SEARCH_ENGINE: z.enum(['auto', 'atlas', 'native']).default('auto'),
+
+  // --- AI assistant (Gemini) ---
+  // Without a key the assistant endpoint answers 503 and the rest of the app works normally.
+  GEMINI_API_KEY: z
+    .string()
+    .optional()
+    .transform(v => v || undefined),
+  /** Model IDs change often, so they are configured here rather than hard-coded. */
+  GEMINI_CHAT_MODEL: z.string().default('gemini-3.8-flash'),
+  GEMINI_EMBEDDING_MODEL: z.string().default('gemini-embedding-2'),
+  EMBEDDING_DIMENSIONS: z.coerce
+    .number()
+    .int()
+    .refine(v => [768, 1536, 3072].includes(v), 'use 768, 1536 or 3072')
+    .default(768),
+  ASSISTANT_MAX_TOOL_ROUNDS: z.coerce.number().int().min(1).max(8).default(4),
 });
 
 export type Env = z.infer<typeof envSchema>;

@@ -4,14 +4,14 @@ React 19 + TypeScript + Vite + Redux Toolkit + React Router 7 + Tailwind CSS 4.
 
 ## Scripts
 
-| Command | What it does |
-| --- | --- |
-| `npm run dev` | Start the dev server on http://localhost:3000 (`/api` is proxied to `:5000`) |
-| `npm run build` | Type-check, then build for production |
-| `npm run typecheck` | `tsc --noEmit` (strict mode) |
-| `npm run lint` | ESLint (TypeScript + React Hooks rules) |
-| `npm test` | Vitest unit tests for slices and selectors |
-| `npm run format` | Prettier |
+| Command             | What it does                                                                 |
+| ------------------- | ---------------------------------------------------------------------------- |
+| `npm run dev`       | Start the dev server on http://localhost:3000 (`/api` is proxied to `:5000`) |
+| `npm run build`     | Type-check, then build for production                                        |
+| `npm run typecheck` | `tsc --noEmit` (strict mode)                                                 |
+| `npm run lint`      | ESLint (TypeScript + React Hooks rules)                                      |
+| `npm test`          | Vitest unit tests for slices and selectors                                   |
+| `npm run format`    | Prettier                                                                     |
 
 ## Structure
 
@@ -43,6 +43,7 @@ that works with the back button.
 - Cart, wishlist, addresses and orders all live on the server (`src/api/shopApi.ts`). Cart mutations write the returned cart straight into the cache. Wishlist toggles are optimistic with rollback. The client never computes prices.
 - Checkout sends an `Idempotency-Key` per attempt. Online payment goes through `usePaymentFlow`, which opens Razorpay Checkout or a built-in test gateway when the API has no Razorpay keys.
 - The admin route (dashboard + `recharts`) is **lazy-loaded**, so shoppers never download the charting code. Charts follow one rule set: one validated hue per chart, 2px lines, rounded thin bars, hover tooltips, and a table view for the time series.
+- The AI assistant ("Ask Myra") streams answers over SSE (`src/api/assistantClient.ts`: fetch + incremental parser, refreshes once on 401). The panel is lazy-loaded (~5 kB gzipped). Product cards and add-to-cart proposals render from structured events, and model text is rendered as escaped text (no HTML).
 - On logout or session expiry the whole API cache is wiped (store listener), so the next user on the same browser never sees the previous user's data.
 
 Demo accounts (after `npm run seed` in `backend/`): `john@example.com / password123` · `seller@example.com / seller1234` · `john@admin.com / admin1234`

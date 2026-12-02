@@ -15,11 +15,14 @@
     "db:dev": "tsx scripts/dev-db.ts",
     "seed": "tsx --env-file-if-exists=.env scripts/seed.ts",
     "db:explain": "tsx --env-file-if-exists=.env scripts/explain.ts",
-    "search:sync": "tsx --env-file-if-exists=.env scripts/search-indexes.ts"
+    "search:sync": "tsx --env-file-if-exists=.env scripts/search-indexes.ts",
+    "embed": "tsx --env-file-if-exists=.env scripts/embed-products.ts",
+    "eval:assistant": "tsx --env-file-if-exists=.env scripts/eval-assistant.ts"
   },
   "type": "module",
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "^9.1.0",
+    "@google/genai": "^3.6.1",
     "bcryptjs": "^3.0.3",
     "compression": "^1.8.2",
     "cookie-parser": "^1.4.7",

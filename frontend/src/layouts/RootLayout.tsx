@@ -4,6 +4,7 @@ import { Navbar } from '@/components/layout/Navbar';
 import { Footer } from '@/components/layout/Footer';
 import { CartDrawer } from '@/components/cart/CartDrawer';
 import { AuthModal } from '@/components/auth/AuthModal';
+import { ChatLauncher } from '@/components/assistant/ChatLauncher';
 import { useAppSelector } from '@/store/hooks';
 import { useSessionRestore } from '@/hooks/useSessionRestore';
 
@@ -18,6 +19,7 @@ export const RootLayout: React.FC = () => {
       <Navbar />
       <Outlet />
       <Footer />
+      <ChatLauncher />
       {isCartOpen && <CartDrawer />}
       {isAuthOpen && <AuthModal />}
     </div>

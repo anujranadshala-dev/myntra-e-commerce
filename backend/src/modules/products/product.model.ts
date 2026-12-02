@@ -30,6 +30,10 @@ const productSchema = new Schema(
     tags: { type: [String], default: [] },
     specifications: { type: Map, of: String },
     sellerId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    // Semantic-search vector (Gemini embedding). select:false keeps 768 floats out of every normal query.
+    embedding: { type: [Number], select: false, default: undefined },
+    /** Hash of the text that was embedded. The embed script only re-embeds products whose text changed. */
+    embeddingHash: { type: String, select: false },
     // Soft delete: orders keep referring to products that are no longer sold.
     isActive: { type: Boolean, default: true },
   },

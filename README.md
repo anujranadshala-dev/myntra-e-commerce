@@ -6,14 +6,14 @@ A production-style fashion e-commerce platform built on the MERN stack with Type
 
 ## Tech stack
 
-| Layer    | Tech                                                                                            |
-| -------- | ----------------------------------------------------------------------------------------------- |
-| Frontend | React 19, TypeScript, Vite, Redux Toolkit, React Router 7, Tailwind CSS 4                       |
-| Backend  | Node 22, Express 5, TypeScript, Mongoose 9, Zod 4, Pino                                         |
-| Database | MongoDB: replica set (transactions), aggregation analytics, Atlas Search (native fallback); Vector Search planned |
-| API docs | OpenAPI 3.1 generated from Zod schemas, served with Swagger UI                                  |
-| Quality  | ESLint, Prettier, Vitest, Supertest, in-memory MongoDB for integration tests, GitHub Actions CI |
-| Ops      | Multi-stage Docker image (non-root, healthcheck), docker-compose, graceful shutdown             |
+| Layer    | Tech                                                                                                                        |
+| -------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Frontend | React 19, TypeScript, Vite, Redux Toolkit, React Router 7, Tailwind CSS 4                                                   |
+| Backend  | Node 22, Express 5, TypeScript, Mongoose 9, Zod 4, Pino                                                                     |
+| Database | MongoDB: replica set (transactions), aggregation analytics, Atlas Search (native fallback); Vector Search for the assistant |
+| API docs | OpenAPI 3.1 generated from Zod schemas, served with Swagger UI                                                              |
+| Quality  | ESLint, Prettier, Vitest, Supertest, in-memory MongoDB for integration tests, GitHub Actions CI                             |
+| Ops      | Multi-stage Docker image (non-root, healthcheck), docker-compose, graceful shutdown                                         |
 
 ## Repository layout
 
@@ -46,5 +46,5 @@ cd frontend && npm install && npm run dev
 - [x] **Phase 2**: Auth (JWT + rotating refresh cookie with reuse detection, RBAC) + products API with compound/partial/text indexes (a listing query went from examining 20,000 documents to 24)
 - [x] **Phase 3**: Server-side cart/wishlist/addresses, checkout with stock reserved in MongoDB transactions (race-tested), Razorpay + webhooks with HMAC verification, idempotency keys, order state machine, auto-expiry of unpaid orders
 - [x] **Phase 4**: Atlas Search (fuzzy, boosted, autocomplete, facets) with automatic native fallback; store and seller analytics with `$facet` aggregations (IST day buckets, partial and multikey indexes); trending products; code-split admin charts
-- [ ] **Phase 5**: AI shopping assistant: hybrid vector search (RAG), tool calling, streaming, guardrails, evals
+- [x] **Phase 5**: AI shopping assistant (Gemini): tool calling over the real store APIs, hybrid vector + keyword retrieval (RRF), SSE streaming, human-in-the-loop add-to-cart, guardrails, offline tests + live evals
 - [ ] **Phase 6**: E2E tests, deployment, performance write-up (`explain()` before/after indexes)
