@@ -66,7 +66,7 @@ MONGODB_URI="mongodb+srv://..." npm run search:sync    # Atlas Search + Vector S
 - [ ] Checkout: COD order placed, then cancelled; stock returns
 - [ ] Assistant answers stream word by word. If an answer arrives all at once, a proxy is buffering the SSE stream; the API already sends `Cache-Control: no-transform` and `X-Accel-Buffering: no`
 - [ ] Admin dashboard (`john@admin.com`) shows charts
-- [ ] Optional: in GitHub → Settings → Branches, protect `main` and require the CI checks to pass before merging
+- [ ] Optional: in GitHub → Settings → Branches, protect `main` and require the **Build** and **Test** checks to pass before merging
 
 ## Free-tier caveats (worth mentioning in interviews)
 

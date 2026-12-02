@@ -1,5 +1,8 @@
 # Myntra Clone: Full-stack E-commerce with an AI Shopping Assistant
 
+[![Build](https://github.com/anujranadshala-dev/myntra-e-commerce/actions/workflows/build.yml/badge.svg)](https://github.com/anujranadshala-dev/myntra-e-commerce/actions/workflows/build.yml)
+[![Test](https://github.com/anujranadshala-dev/myntra-e-commerce/actions/workflows/test.yml/badge.svg)](https://github.com/anujranadshala-dev/myntra-e-commerce/actions/workflows/test.yml)
+
 A production-style fashion store built with the MERN stack and TypeScript end to end. It has server-owned
 pricing, race-safe checkout with MongoDB transactions, Razorpay payments, Atlas Search, sales analytics,
 and **Myra**, a Gemini-powered shopping assistant that searches the catalogue, tracks orders and fills
@@ -73,7 +76,7 @@ frontend/                React SPA             → frontend/README.md
 backend/                 REST API (/api/v1)    → backend/README.md (design decisions, indexes, payments, AI)
 docs/DEPLOYMENT.md       Atlas + Render + Vercel, step by step
 render.yaml              Render Blueprint for the API
-.github/workflows/       CI (lint · typecheck · unit · API · E2E · Docker) + on-demand assistant evals
+.github/workflows/       build.yml (lint · typecheck · builds · Docker) · test.yml (API · unit · E2E) · assistant-evals.yml (on demand)
 docker-compose.yml       MongoDB replica set + API
 ```
 
