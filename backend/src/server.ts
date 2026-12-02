@@ -3,13 +3,17 @@ import { env } from './config/env.js';
 import { logger } from './lib/logger.js';
 import { connectDatabase, disconnectDatabase } from './lib/db.js';
 import { createApp } from './app.js';
+import { startOrderExpiryJob } from './modules/orders/order.expiry.js';
+import { detectSearchEngine } from './modules/search/searchEngine.js';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
 async function bootstrap() {
   await connectDatabase(env.MONGODB_URI);
+  await detectSearchEngine();
 
   const app = createApp();
+  const stopExpiryJob = startOrderExpiryJob();
   const server: Server = app.listen(env.PORT, () => {
     logger.info(`API listening on http://localhost:${env.PORT} (docs: /api/docs) [${env.NODE_ENV}]`);
   });
@@ -23,6 +27,7 @@ async function bootstrap() {
     if (shuttingDown) return;
     shuttingDown = true;
     logger.info({ signal }, 'Shutting down gracefully');
+    stopExpiryJob();
 
     const forceExit = setTimeout(() => {
       logger.error('Graceful shutdown timed out, forcing exit');

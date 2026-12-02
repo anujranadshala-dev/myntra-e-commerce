@@ -94,7 +94,9 @@ export const ProductFilterSidebar: React.FC = () => {
               <span className="text-[10px] text-[#9496a2]">{count}</span>
             </label>
           ))}
-          {visibleBrands.length === 0 && <p className="text-[11px] text-[#9496a2] italic">No brand matches search</p>}
+          {visibleBrands.length === 0 && (
+            <p className="text-[11px] text-[#9496a2] italic">No brand matches search</p>
+          )}
         </div>
       </fieldset>
 

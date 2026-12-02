@@ -4,6 +4,8 @@ import { serializeDoc } from '../../lib/serialize.js';
 import { ApiError } from '../../utils/ApiError.js';
 import type { Role } from '../users/user.model.js';
 import { Product, type ProductAttrs } from './product.model.js';
+import { getSearchEngine } from '../search/searchEngine.js';
+import { buildAutocompletePipeline, buildListPipeline, buildMetaPipelines } from '../search/atlasSearch.js';
 import type { CreateProductInput, ListProductsInput, UpdateProductInput } from './product.schema.js';
 
 type ProductFilter = QueryFilter<ProductAttrs>;
@@ -58,6 +60,10 @@ export function buildSort(q: ListProductsInput): SortSpec {
 }
 
 export async function listProducts(q: ListProductsInput) {
+  // Free-text queries go to Atlas Search when available (fuzzy, weighted relevance).
+  // Plain browsing uses the B-tree indexes.
+  if (q.search && getSearchEngine() === 'atlas') return listProductsAtlas(q);
+
   const filter = buildProductFilter(q);
   const sort = buildSort(q);
   const projection = q.search ? { score: { $meta: 'textScore' } } : {};
@@ -98,17 +104,69 @@ export async function listProducts(q: ListProductsInput) {
 
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+export interface Suggestions {
+  /** Brands and sub-categories to search for. */
+  terms: string[];
+  /** Direct product hits, shown with a thumbnail and linking to the product page. */
+  products: { id: string; slug: string; title: string; brand: string; price: number; image?: string }[];
+}
+
+const MAX_TERMS = 5;
+const MAX_PRODUCTS = 4;
+
 /**
- * Prefix suggestions over brands and sub-categories.
- * A simple version for now. Phase 4 replaces it with Atlas Search `autocomplete` (fuzzy, typo-tolerant).
+ * Search-as-you-type.
+ *  - atlas:  edge-gram autocomplete with typo tolerance ("addidas" → Adidas)
+ *  - native: case-insensitive prefix match (no typo tolerance), the dev/CI fallback
  */
-export async function suggest(q: string): Promise<string[]> {
+export async function suggest(q: string): Promise<Suggestions> {
+  if (getSearchEngine() === 'atlas') {
+    const hits = await Product.aggregate<{
+      _id: unknown;
+      title: string;
+      brand: string;
+      subCategory?: string;
+      slug: string;
+      price: number;
+      image?: string;
+    }>(buildAutocompletePipeline(q, 20));
+    const lower = q.toLowerCase();
+    const terms = [
+      ...new Set(
+        hits
+          .flatMap(h => [h.brand, h.subCategory])
+          .filter((t): t is string => !!t && t.toLowerCase().includes(lower.slice(0, 2))),
+      ),
+    ].slice(0, MAX_TERMS);
+    return {
+      terms: terms.length ? terms : [...new Set(hits.map(h => h.brand))].slice(0, MAX_TERMS),
+      products: hits.slice(0, MAX_PRODUCTS).map(h => ({ ...h, id: String(h._id), _id: undefined })),
+    };
+  }
+
   const prefix = new RegExp(`^${escapeRegex(q)}`, 'i');
-  const [brands, subCategories] = await Promise.all([
+  // `\\b` (escaped): inside a template literal a bare `\b` is a backspace character, not a word boundary.
+  const anyWord = new RegExp(`\\b${escapeRegex(q)}`, 'i');
+  const [brands, subCategories, products] = await Promise.all([
     Product.distinct('brand', { isActive: true, brand: prefix }),
     Product.distinct('subCategory', { isActive: true, subCategory: prefix }),
+    Product.find({ isActive: true, title: anyWord })
+      .sort({ ratingsCount: -1 })
+      .limit(MAX_PRODUCTS)
+      .select('title brand slug price images')
+      .lean(),
   ]);
-  return [...new Set([...brands, ...subCategories].filter(Boolean) as string[])].sort().slice(0, 8);
+  return {
+    terms: [...new Set([...brands, ...subCategories].filter(Boolean) as string[])].sort().slice(0, MAX_TERMS),
+    products: products.map(p => ({
+      id: p._id.toString(),
+      slug: p.slug,
+      title: p.title,
+      brand: p.brand,
+      price: p.price,
+      image: p.images[0],
+    })),
+  };
 }
 
 async function findActiveByIdOrSlug(idOrSlug: string) {
@@ -182,4 +240,26 @@ export async function deleteProduct(id: string, actor: Actor) {
   const product = await findOwnedProduct(id, actor);
   product.isActive = false;
   await product.save();
+}
+
+async function listProductsAtlas(q: ListProductsInput) {
+  const meta = buildMetaPipelines(q);
+  const [items, [totalMeta], [facetMeta]] = await Promise.all([
+    Product.aggregate(buildListPipeline(q)),
+    Product.aggregate<{ count?: { total: number } }>(meta.total),
+    Product.aggregate<{ facet?: { brands?: { buckets: { _id: string; count: number }[] } } }>(meta.facets),
+  ]);
+  const total = totalMeta?.count?.total ?? 0;
+  return {
+    items: items.map(doc => serializeDoc(doc)),
+    meta: {
+      page: q.page,
+      limit: q.limit,
+      total,
+      totalPages: Math.ceil(total / q.limit),
+      facets: {
+        brands: (facetMeta?.facet?.brands?.buckets ?? []).map(b => ({ name: b._id, count: b.count })),
+      },
+    },
+  };
 }

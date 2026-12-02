@@ -23,21 +23,106 @@ Demo accounts (after `npm run seed`): `john@example.com / password123` (shopper)
 | `npm run db:dev`                     | Local MongoDB without installing anything                   |
 | `npm run seed`                       | Demo users + deterministic product catalogue                |
 | `npm run db:explain`                 | Index proof: executionStats with vs without indexes         |
+| `npm run search:sync`                | Create/update the Atlas Search index (Atlas clusters only)  |
+
+`npm run seed` also creates 60 extra shoppers and ~700 orders over 90 days (weekend peaks, realistic order
+lifecycles), so the analytics dashboards have data. Adjust with `SEED_PRODUCTS` / `SEED_ORDERS`.
 
 ## Endpoints (v1)
 
-| Method            | Path                   | Auth                   | Purpose                                                 |
-| ----------------- | ---------------------- | ---------------------- | ------------------------------------------------------- |
-| POST              | `/auth/register`       | –                      | Create account (role `user` or `seller`; never `admin`) |
-| POST              | `/auth/login`          | –                      | Email + password → access token + refresh cookie        |
-| POST              | `/auth/refresh`        | cookie                 | Rotate refresh token, new access token                  |
-| POST              | `/auth/logout`         | cookie                 | Revoke session, clear cookie                            |
-| GET               | `/auth/me`             | bearer                 | Current user                                            |
-| GET               | `/products`            | –                      | Search · filter · sort · paginate · brand facets        |
-| GET               | `/products/suggest?q=` | –                      | Search-as-you-type                                      |
-| GET               | `/products/:idOrSlug`  | –                      | Product detail                                          |
-| GET               | `/products/mine`       | seller/admin           | Seller dashboard list                                   |
-| POST/PATCH/DELETE | `/products[/:id]`      | seller (owner) / admin | Manage products (delete is a soft delete)               |
+| Method              | Path                                        | Auth                       | Purpose                                                   |
+| ------------------- | ------------------------------------------- | -------------------------- | --------------------------------------------------------- |
+| POST                | `/auth/register`                            | –                          | Create account (role `user` or `seller`; never `admin`)   |
+| POST                | `/auth/login`                               | –                          | Email + password → access token + refresh cookie          |
+| POST                | `/auth/refresh`                             | cookie                     | Rotate refresh token, new access token                    |
+| POST                | `/auth/logout`                              | cookie                     | Revoke session, clear cookie                              |
+| GET                 | `/auth/me`                                  | bearer                     | Current user                                              |
+| GET                 | `/products`                                 | –                          | Search · filter · sort · paginate · brand facets          |
+| GET                 | `/products/suggest?q=`                      | –                          | Search-as-you-type                                        |
+| GET                 | `/products/:idOrSlug`                       | –                          | Product detail                                            |
+| GET                 | `/products/mine`                            | seller/admin               | Seller dashboard list                                     |
+| POST/PATCH/DELETE   | `/products[/:id]`                           | seller (owner) / admin     | Manage products (delete is a soft delete)                 |
+| GET/DELETE          | `/cart`                                     | bearer                     | Cart with live prices + server-computed summary           |
+| POST/PATCH/DELETE   | `/cart/items[/:itemId]`                     | bearer                     | Add (merges same size) · change qty · remove              |
+| POST/DELETE         | `/cart/coupon`                              | bearer                     | Apply / remove coupon (`GET /coupons` lists them)         |
+| GET/PUT/DELETE      | `/wishlist[/:productId]`                    | bearer                     | Idempotent add/remove (`$addToSet` / `$pull`)             |
+| GET/POST/PUT/DELETE | `/users/me/addresses[/:id]`                 | bearer                     | Saved addresses (exactly one default)                     |
+| POST                | `/orders`                                   | bearer + `Idempotency-Key` | Checkout: COD or RAZORPAY                                 |
+| GET                 | `/orders[/:id]`                             | bearer (owner/admin)       | Order history / detail (+ payment instructions if unpaid) |
+| POST                | `/orders/:id/verify-payment`                | bearer                     | Verify the gateway signature → PLACED + PAID              |
+| POST                | `/orders/:id/cancel`                        | bearer (owner/admin)       | Cancel until shipped. Releases stock, flags refunds       |
+| GET, PATCH          | `/admin/orders`, `/admin/orders/:id/status` | admin                      | All orders · state-machine status updates                 |
+| POST                | `/payments/razorpay/webhook`                | HMAC signature             | `payment.captured` / `order.paid` / `payment.failed`      |
+| POST                | `/payments/mock/pay`                        | bearer (dev only)          | Simulated gateway when no Razorpay keys are set           |
+| GET                 | `/products/trending?days=&limit=`           | –                          | Best sellers by units in the last N days                  |
+| GET                 | `/admin/analytics/overview?days=`           | admin                      | Store KPIs, daily GMV, status/payment mix, top products   |
+| GET                 | `/seller/analytics/overview?days=`          | seller/admin               | The same, computed from the seller's own line items       |
+
+## Search: Atlas Search with automatic fallback
+
+On startup the API runs `$listSearchIndexes`. If the `products_search` index exists and is queryable it
+uses **Atlas Search**. Otherwise (a local mongod, or CI) it uses the native text index. `SEARCH_ENGINE`
+can force either one.
+
+|                | Atlas Search (`$search`)                                                                  | Native fallback                 |
+| -------------- | ----------------------------------------------------------------------------------------- | ------------------------------- |
+| Typos          | `fuzzy: { maxEdits: 1, prefixLength: 1 }`: "nkie" finds Nike                              | none                            |
+| Relevance      | field boosts title 6 › brand 5 › subCategory 3 › tags 2 › description 1, English stemming | weighted `$text`                |
+| Autocomplete   | edge-gram `autocomplete` fields (brand, subCategory, title)                               | case-insensitive prefix match   |
+| Filters        | non-scoring `filter` clauses (`equals`, `in`, `range`) inside `$search`                   | regular query on B-tree indexes |
+| Count + facets | `$searchMeta` (`count`, `facet` on the `brand` token field)                               | `countDocuments` + `$group`     |
+
+- The index definition lives in code (`src/modules/search/atlasSearch.ts`) and is applied with `npm run search:sync`, like a migration.
+- Plain browsing with no search text always uses the B-tree indexes (exact filters and sorts are faster there).
+- CI can't run `$search`, so tests pin the generated pipelines and assert that **every queried path is mapped in the index definition**. An unmapped path fails silently on Atlas, returning no results instead of an error.
+
+## Analytics (aggregation pipelines)
+
+One `$facet` round trip computes every breakdown over the same matched orders: KPIs, GMV per day,
+status mix, payment mix, top products and top brands. A second small pipeline computes the previous
+period for "vs previous" deltas.
+
+- **Definitions are explicit.** _GMV_ is the value of non-cancelled orders. _Revenue_ is money actually collected (`payment.status = PAID`; COD counts once delivered). Orders still awaiting online payment are excluded.
+- **Time zone.** Days are bucketed with `$dateTrunc` in **Asia/Kolkata**, and missing days are filled with zero. A test places an order at 23:30 IST and asserts it stays on that day (UTC bucketing would move it).
+- **Seller scope.** `$unwind` line items, then keep only `items.sellerId = me`, using the seller snapshot stored on each order line. Mixed-seller orders split correctly, and order counts are de-duplicated (`$group` by order first).
+- **Indexes** (checked with `explain`: documents examined = documents returned):
+
+| Query                                | Index                                                                                                                                    |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Store range `createdAt ∈ [from, to)` | `orders { createdAt: -1 }`                                                                                                               |
+| Seller range                         | multikey `orders { 'items.sellerId': 1, createdAt: -1 }`                                                                                 |
+| Low-stock alerts                     | **partial** `products { stock: 1 } WHERE isActive AND stock <= 10`. It reads 10 docs out of 20,000 and stays tiny as the catalogue grows |
+
+## Checkout & payments design
+
+**Money is computed only on the server.** The cart stores references (product, size, qty), never prices. Every cart response and every checkout re-prices from the products collection. The client sends `{ addressId, paymentMethod }` and nothing else that affects the amount.
+
+**Stock can't be oversold.** Checkout runs in a **MongoDB multi-document transaction**:
+
+1. Conditional decrement per product: `updateOne({ _id, stock: { $gte: qty } }, { $inc: { stock: -qty } })`. The check and the write are a single atomic operation, so there's no read-then-write race.
+2. If any line fails, the error aborts the transaction and **every earlier decrement is rolled back** (all-or-nothing).
+3. The order document is created in the same transaction (COD also empties the bag there).
+
+Two shoppers buying the last unit at the same instant: one transaction hits a write conflict, `withTransaction` retries it, the retry sees `stock: 0`, and it gets `409 OUT_OF_STOCK`. A test fires the two requests concurrently and asserts exactly one order and stock `0`.
+
+**Online payments (Razorpay):**
+
+```
+POST /orders (RAZORPAY) → create gateway order (outside the transaction: no side effects in retried code)
+                        → transaction: reserve stock + order PENDING_PAYMENT (expires in 15 min)
+browser: Razorpay Checkout → { order_id, payment_id, signature }
+POST /orders/:id/verify-payment → HMAC-SHA256(order_id|payment_id, key_secret), constant-time compare
+                        → transaction: PLACED + PAID + remove purchased lines from the bag
+webhook payment.captured → same idempotent transition (covers "paid, then closed the tab")
+```
+
+- **Idempotency.** An `Idempotency-Key` header plus a unique partial index on `(userId, idempotencyKey)`. A retried or double-clicked checkout returns the original order (200), even when both requests arrive concurrently.
+- **Idempotent payment confirmation.** The transition is guarded by `status: 'PENDING_PAYMENT'`, so the browser callback and the webhook can arrive in any order, any number of times.
+- **Webhook signature.** Verified over the **raw request bytes** (`express.raw` is mounted before `express.json`). Re-serialised JSON would never match.
+- **Expiry.** A background sweeper (every 60 s, guarded transactions, safe across multiple instances) cancels unpaid orders and releases their stock. A payment that arrives after expiry is never kept silently: the order is flagged `REFUND_PENDING`.
+- **Order snapshots.** Line items and the shipping address are copied into the order, so later price, title or address edits don't rewrite history.
+- **State machine.** `PLACED → PROCESSING → SHIPPED → OUT_FOR_DELIVERY → DELIVERED`. Customers can cancel until it ships. Cancel releases stock exactly once.
+- **No keys? No problem.** Without `RAZORPAY_KEY_ID/SECRET`, a mock gateway with the _same_ HMAC scheme is used, so tests and local dev exercise the real verification code. Add `rzp_test_*` keys to switch to Razorpay test mode with no code changes.
 
 ## Authentication design
 

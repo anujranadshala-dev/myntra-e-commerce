@@ -1,41 +1,55 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { Search, Heart, ShoppingBag, User as UserIcon, X, ChevronRight, LogOut, ShieldCheck, Package } from 'lucide-react';
+import {
+  Search,
+  Heart,
+  ShoppingBag,
+  User as UserIcon,
+  X,
+  ChevronRight,
+  LogOut,
+  ShieldCheck,
+  Package,
+} from 'lucide-react';
 import { Category, FilterState } from '@/types';
 import { CATEGORIES } from '@/constants/catalog';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { resetFilters, setFilters } from '@/store/slices/filterSlice';
-import { setIsCartOpen } from '@/store/slices/cartSlice';
+import { setIsCartOpen } from '@/store/slices/uiSlice';
 import { isSellerRole, sessionEnded, setIsAuthOpen } from '@/store/slices/authSlice';
-import { selectPriceSummary } from '@/store/selectors/cartSelector';
+import { useCart, useWishlist } from '@/hooks/useShopActions';
 import { useSuggestQuery } from '@/api/productsApi';
 import { useLogoutMutation } from '@/api/authApi';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { formatPrice } from '@/utils/format';
 import { useAuthGate } from '@/hooks/useAuthGate';
 
 const SEARCH_DEBOUNCE_MS = 300;
 
 /** Mega-menu shortcuts map to real filter combinations instead of dead links. */
-const MEGA_MENU_LINKS: { heading: string; accent?: boolean; links: { label: string; filters: Partial<FilterState> }[] }[] =
-  [
-    {
-      heading: 'Top Picks',
-      accent: true,
-      links: [
-        { label: 'Trending Collection', filters: { sortBy: 'popularity' } },
-        { label: 'New Arrivals', filters: { sortBy: 'newest' } },
-        { label: 'Top Rated', filters: { sortBy: 'rating', minRating: 4 } },
-      ],
-    },
-    {
-      heading: 'Discounts',
-      links: [
-        { label: '50% Off & Above', filters: { discountMin: 50 } },
-        { label: 'Under ₹999', filters: { maxPrice: 999 } },
-        { label: 'Biggest Discounts', filters: { sortBy: 'discount' } },
-      ],
-    },
-  ];
+const MEGA_MENU_LINKS: {
+  heading: string;
+  accent?: boolean;
+  links: { label: string; filters: Partial<FilterState> }[];
+}[] = [
+  {
+    heading: 'Top Picks',
+    accent: true,
+    links: [
+      { label: 'Trending Collection', filters: { sortBy: 'popularity' } },
+      { label: 'New Arrivals', filters: { sortBy: 'newest' } },
+      { label: 'Top Rated', filters: { sortBy: 'rating', minRating: 4 } },
+    ],
+  },
+  {
+    heading: 'Discounts',
+    links: [
+      { label: '50% Off & Above', filters: { discountMin: 50 } },
+      { label: 'Under ₹999', filters: { maxPrice: 999 } },
+      { label: 'Biggest Discounts', filters: { sortBy: 'discount' } },
+    ],
+  },
+];
 
 export const Navbar: React.FC = () => {
   const dispatch = useAppDispatch();
@@ -46,8 +60,9 @@ export const Navbar: React.FC = () => {
 
   const storeSearch = useAppSelector(state => state.filter.filters.search);
   const activeCategory = useAppSelector(state => state.filter.filters.category);
-  const wishlistCount = useAppSelector(state => state.wishlist.items.length);
-  const cartCount = useAppSelector(selectPriceSummary).itemCount;
+  const wishlistCount = useWishlist().data?.productIds.length ?? 0;
+  // Lines count, including unavailable ones, so the badge matches what the bag shows.
+  const cartCount = useCart().data?.items.reduce((n, i) => n + i.quantity, 0) ?? 0;
 
   const [searchInput, setSearchInput] = useState(storeSearch);
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -59,7 +74,8 @@ export const Navbar: React.FC = () => {
 
   // Suggestions come from the API (debounced; RTK Query caches repeated prefixes).
   const suggestTerm = useDebouncedValue(searchInput.trim(), 200);
-  const { data: suggestions = [] } = useSuggestQuery(suggestTerm, { skip: suggestTerm.length < 2 });
+  const { data: suggestions } = useSuggestQuery(suggestTerm, { skip: suggestTerm.length < 2 });
+  const hasSuggestions = !!suggestions && (suggestions.terms.length > 0 || suggestions.products.length > 0);
 
   // Keep the input in sync when search is changed elsewhere (e.g. "Clear all").
   // Adjusting state during render is React's recommended alternative to a syncing effect.
@@ -151,7 +167,9 @@ export const Navbar: React.FC = () => {
                     onClick={() => goHomeWith({ category: cat })}
                     aria-current={activeCategory === cat ? 'page' : undefined}
                     className={`hover:text-[#ff3f6c] transition-colors py-7 border-b-[3px] font-semibold text-[13px] tracking-wide relative cursor-pointer ${
-                      activeCategory === cat ? 'border-[#ff3f6c] text-[#ff3f6c]' : 'border-transparent text-[#282c3f]'
+                      activeCategory === cat
+                        ? 'border-[#ff3f6c] text-[#ff3f6c]'
+                        : 'border-transparent text-[#282c3f]'
                     }`}
                   >
                     {cat}
@@ -204,7 +222,10 @@ export const Navbar: React.FC = () => {
               }}
               className="relative flex items-center"
             >
-              <Search className="absolute left-3 w-4 h-4 text-[#9496a2] pointer-events-none" aria-hidden="true" />
+              <Search
+                className="absolute left-3 w-4 h-4 text-[#9496a2] pointer-events-none"
+                aria-hidden="true"
+              />
               <input
                 type="search"
                 aria-label="Search products"
@@ -229,24 +250,65 @@ export const Navbar: React.FC = () => {
               )}
             </form>
 
-            {showSuggestions && suggestions.length > 0 && (
+            {showSuggestions && hasSuggestions && suggestions && (
               <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-[#eaeaec] shadow-xl z-50 overflow-hidden">
-                <div className="p-2.5 text-[10px] font-extrabold uppercase text-[#9496a2] tracking-wider border-b border-[#f5f5f6]">
-                  Search Suggestions
-                </div>
-                <ul className="divide-y divide-[#f5f5f6]">
-                  {suggestions.map(item => (
-                    <li key={item}>
-                      <button
-                        onClick={() => commitSearch(item)}
-                        className="w-full text-left px-4 py-2.5 text-xs text-[#282c3f] hover:bg-[#f5f5f6] hover:text-[#ff3f6c] flex items-center justify-between transition-colors font-medium"
-                      >
-                        <span>{item}</span>
-                        <ChevronRight className="w-3.5 h-3.5 text-[#9496a2]" aria-hidden="true" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+                {suggestions.terms.length > 0 && (
+                  <>
+                    <div className="p-2.5 text-[10px] font-extrabold uppercase text-[#9496a2] tracking-wider border-b border-[#f5f5f6]">
+                      Search for
+                    </div>
+                    <ul className="divide-y divide-[#f5f5f6]">
+                      {suggestions.terms.map(term => (
+                        <li key={term}>
+                          <button
+                            onClick={() => commitSearch(term)}
+                            className="w-full text-left px-4 py-2.5 text-xs text-[#282c3f] hover:bg-[#f5f5f6] hover:text-[#ff3f6c] flex items-center justify-between transition-colors font-medium"
+                          >
+                            <span>{term}</span>
+                            <ChevronRight className="w-3.5 h-3.5 text-[#9496a2]" aria-hidden="true" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+                {suggestions.products.length > 0 && (
+                  <>
+                    <div className="p-2.5 text-[10px] font-extrabold uppercase text-[#9496a2] tracking-wider border-y border-[#f5f5f6]">
+                      Products
+                    </div>
+                    <ul className="divide-y divide-[#f5f5f6]">
+                      {suggestions.products.map(p => (
+                        <li key={p.id}>
+                          <Link
+                            to={`/product/${p.slug}`}
+                            onClick={() => setShowSuggestions(false)}
+                            className="px-4 py-2 flex items-center gap-3 hover:bg-[#f5f5f6] transition-colors"
+                          >
+                            {p.image && (
+                              <img
+                                src={p.image}
+                                alt=""
+                                loading="lazy"
+                                referrerPolicy="no-referrer"
+                                className="w-8 h-10 object-cover object-top bg-[#f5f5f6] shrink-0"
+                              />
+                            )}
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-[10px] font-extrabold uppercase text-[#282c3f]">
+                                {p.brand}
+                              </span>
+                              <span className="block text-xs text-[#696b79] truncate">{p.title}</span>
+                            </span>
+                            <span className="text-xs font-bold text-[#282c3f] shrink-0">
+                              {formatPrice(p.price)}
+                            </span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
               </div>
             )}
           </div>

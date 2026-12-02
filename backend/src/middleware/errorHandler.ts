@@ -25,6 +25,11 @@ function normalizeError(err: unknown): ApiError | null {
     return ApiError.validation(Object.values(err.errors).map(e => ({ path: e.path, message: e.message })));
   }
 
+  // optimisticConcurrency: the document changed between read and save.
+  if (err instanceof mongoose.Error.VersionError) {
+    return ApiError.conflict('This resource was modified concurrently. Please retry.');
+  }
+
   if (err instanceof mongoose.Error.CastError) {
     return ApiError.badRequest(`Invalid value for "${err.path}"`);
   }

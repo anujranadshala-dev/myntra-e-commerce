@@ -11,7 +11,7 @@ import { useSessionRestore } from '@/hooks/useSessionRestore';
 export const RootLayout: React.FC = () => {
   useSessionRestore();
   const isAuthOpen = useAppSelector(state => state.auth.isAuthOpen);
-  const isCartOpen = useAppSelector(state => state.cart.isCartOpen);
+  const isCartOpen = useAppSelector(state => state.ui.isCartOpen);
 
   return (
     <div className="min-h-screen bg-gray-50/50 flex flex-col font-sans antialiased text-gray-900">

@@ -1,4 +1,4 @@
-import { Category, Coupon, SortOption } from '@/types';
+import { Category, SortOption } from '@/types';
 
 export const CATEGORIES: Category[] = ['Men', 'Women', 'Kids', 'Home & Living', 'Beauty', 'Footwear'];
 
@@ -14,25 +14,5 @@ export const SORT_OPTIONS: { value: SortOption; label: string }[] = [
   { value: 'rating', label: 'Customer Rating' },
 ];
 
-/** Pricing rules. These will move to the backend in Phase 3 (the server must own pricing). */
-export const FREE_DELIVERY_THRESHOLD = 999;
-export const DELIVERY_FEE = 99;
+/** UI limit for the quantity picker. The server enforces the real limit (and stock). */
 export const MAX_QTY_PER_ITEM = 5;
-
-export const COUPONS: Coupon[] = [
-  {
-    code: 'MYNTRA200',
-    description: 'Flat ₹200 off on orders above ₹1999',
-    type: 'flat',
-    value: 200,
-    minOrderValue: 1999,
-  },
-  {
-    code: 'FASHION15',
-    description: '15% off (up to ₹500) on orders above ₹999',
-    type: 'percent',
-    value: 15,
-    minOrderValue: 999,
-    maxDiscount: 500,
-  },
-];

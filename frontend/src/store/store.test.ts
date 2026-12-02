@@ -1,34 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeStore } from './store';
 import { sessionEnded, sessionStarted } from './slices/authSlice';
-import { addToCart, applyCoupon, updateQuantity } from './slices/cartSlice';
 import { setFilters, setPage, toggleBrand } from './slices/filterSlice';
-import { placeOrder } from './slices/orderSlice';
-import { toggleWishlist } from './slices/wishlistSlice';
-import { computePriceSummary, selectPriceSummary } from './selectors/cartSelector';
-import { buildMockOrder } from '@/services/mockOrders';
+import { shopApi } from '@/api/shopApi';
 import { productsApi, toProductQueryParams, PAGE_SIZE } from '@/api/productsApi';
 import { initialFilters } from './slices/filterSlice';
-import { COUPONS, MAX_QTY_PER_ITEM, PRICE_SLIDER } from '@/constants/catalog';
-import type { Product, User } from '@/types';
-
-const product = (overrides: Partial<Product> = {}): Product => ({
-  id: 'p1',
-  slug: 'roadster-shirt-abc123',
-  title: 'Slim Fit Shirt',
-  brand: 'Roadster',
-  description: '',
-  category: 'Men',
-  images: ['https://example.com/a.jpg'],
-  price: 999,
-  originalPrice: 1999,
-  discountPercentage: 50,
-  sizes: ['M', 'L'],
-  stock: 10,
-  rating: 4.2,
-  ratingsCount: 10,
-  ...overrides,
-});
+import { PRICE_SLIDER } from '@/constants/catalog';
+import type { User } from '@/types';
 
 const user: User = {
   id: 'u1',
@@ -104,95 +82,35 @@ describe('filters → API query params', () => {
   });
 });
 
-describe('cart', () => {
-  it('adding the same product+size increments quantity, capped at the max', () => {
-    for (let i = 0; i < MAX_QTY_PER_ITEM + 3; i++)
-      store.dispatch(addToCart({ product: product(), size: 'M' }));
-    const items = store.getState().cart.cartItems;
-    expect(items).toHaveLength(1);
-    expect(items[0].quantity).toBe(MAX_QTY_PER_ITEM);
-  });
-
-  it('different sizes are separate lines; quantity 0 removes a line', () => {
-    store.dispatch(addToCart({ product: product(), size: 'M' }));
-    store.dispatch(addToCart({ product: product(), size: 'L' }));
-    expect(store.getState().cart.cartItems).toHaveLength(2);
-    store.dispatch(updateQuantity({ id: store.getState().cart.cartItems[0].id, quantity: 0 }));
-    expect(store.getState().cart.cartItems).toHaveLength(1);
-  });
-
-  it('invalid coupon codes are rejected', () => {
-    store.dispatch(applyCoupon('NOPE'));
-    expect(store.getState().cart.appliedCouponCode).toBeNull();
-  });
-});
-
-describe('price summary & coupons', () => {
-  const line = (price: number, originalPrice: number) => ({
-    id: 'x',
-    productId: 'p',
-    size: 'M',
-    quantity: 1,
-    product: product({ price, originalPrice }),
-  });
-  const flat = COUPONS.find(c => c.type === 'flat')!;
-  const pct = COUPONS.find(c => c.type === 'percent')!;
-
-  it('charges delivery below the free-delivery threshold', () => {
-    const s = computePriceSummary([line(500, 1000)], null);
-    expect(s.deliveryFee).toBeGreaterThan(0);
-    expect(s.totalAmount).toBe(500 + s.deliveryFee);
-  });
-
-  it('applies a flat coupon only above its minimum order value', () => {
-    expect(computePriceSummary([line(flat.minOrderValue - 1, 5000)], flat).couponDiscount).toBe(0);
-    expect(computePriceSummary([line(flat.minOrderValue, 5000)], flat).couponDiscount).toBe(flat.value);
-  });
-
-  it('caps a percent coupon at maxDiscount', () => {
-    expect(computePriceSummary([line(100000, 200000)], pct).couponDiscount).toBe(pct.maxDiscount);
-  });
-
-  it('selector reflects the applied coupon (case-insensitive code)', () => {
-    store.dispatch(
-      addToCart({
-        product: product({ price: flat.minOrderValue, originalPrice: flat.minOrderValue * 2 }),
-        size: 'M',
-      }),
-    );
-    store.dispatch(applyCoupon(flat.code.toLowerCase()));
-    expect(selectPriceSummary(store.getState()).couponDiscount).toBe(flat.value);
-  });
-});
-
 describe('session lifecycle', () => {
-  it('sessionStarted stores the user + in-memory token; sessionEnded clears all user data', () => {
+  it('sessionStarted stores the user + in-memory token; sessionEnded clears auth AND the cached user data', async () => {
     store.dispatch(sessionStarted({ user, accessToken: 'tok' }));
-    store.dispatch(addToCart({ product: product(), size: 'M' }));
-    store.dispatch(toggleWishlist(product()));
     expect(store.getState().auth).toMatchObject({ status: 'authenticated', accessToken: 'tok' });
 
-    store.dispatch(sessionEnded());
-    const s = store.getState();
-    expect(s.auth).toMatchObject({ user: null, accessToken: null, status: 'anonymous' });
-    expect(s.cart.cartItems).toEqual([]);
-    expect(s.wishlist.items).toEqual([]);
-  });
+    // Simulate a cached cart for this user.
+    await store.dispatch(
+      shopApi.util.upsertQueryData('getCart', undefined, {
+        items: [],
+        checkoutReady: false,
+        summary: {
+          itemCount: 0,
+          totalMRP: 0,
+          discountOnMRP: 0,
+          subtotal: 0,
+          couponCode: null,
+          couponDiscount: 0,
+          couponMessage: null,
+          deliveryFee: 0,
+          totalAmount: 0,
+        },
+      }),
+    );
+    expect(shopApi.endpoints.getCart.select()(store.getState()).data).toBeDefined();
 
-  it('placing an order records it and empties the cart', () => {
-    store.dispatch(sessionStarted({ user, accessToken: 'tok' }));
-    store.dispatch(addToCart({ product: product(), size: 'M' }));
-    const state = store.getState();
-    const order = buildMockOrder({
-      userId: user.id,
-      items: state.cart.cartItems,
-      address: user.addresses[0],
-      paymentMethod: 'COD',
-      summary: selectPriceSummary(state),
-    });
-    store.dispatch(placeOrder(order));
-    expect(store.getState().cart.cartItems).toEqual([]);
-    expect(store.getState().order.lastPlacedOrderId).toBe(order.id);
+    store.dispatch(sessionEnded());
+    expect(store.getState().auth).toMatchObject({ user: null, accessToken: null, status: 'anonymous' });
+    // The next person on this browser must not see the previous user's bag.
+    expect(shopApi.endpoints.getCart.select()(store.getState()).data).toBeUndefined();
   });
 });
 
@@ -240,7 +158,8 @@ describe('API client: silent token refresh', () => {
     );
     store.dispatch(sessionStarted({ user, accessToken: 'expired' }));
     const result = await store.dispatch(productsApi.endpoints.getMyProducts.initiate(1));
-    expect(result.isError).toBe(true);
+    // The session listener wipes the API cache on sessionEnded, so the request never resolves as a success.
+    expect(result.isSuccess).toBe(false);
     expect(store.getState().auth.status).toBe('anonymous');
   });
 });

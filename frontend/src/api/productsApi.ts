@@ -1,13 +1,6 @@
-import type { FilterState, Product, ProductInput } from '@/types';
+import type { FilterState, PageMeta, Product, ProductInput, Suggestions } from '@/types';
 import { PRICE_SLIDER } from '@/constants/catalog';
 import { baseApi, unwrap } from './baseApi';
-
-export interface PageMeta {
-  page: number;
-  limit: number;
-  total: number;
-  totalPages: number;
-}
 
 export interface ProductListResponse {
   items: Product[];
@@ -55,9 +48,9 @@ export const productsApi = baseApi.injectEndpoints({
       transformResponse: (res: { data: Product[]; meta: PageMeta }) => ({ items: res.data, meta: res.meta }),
       providesTags: ['ProductList'],
     }),
-    suggest: build.query<string[], string>({
+    suggest: build.query<Suggestions, string>({
       query: q => ({ url: '/products/suggest', params: { q } }),
-      transformResponse: unwrap<string[]>,
+      transformResponse: unwrap<Suggestions>,
       keepUnusedDataFor: 300,
     }),
     createProduct: build.mutation<Product, ProductInput>({

@@ -82,6 +82,12 @@ productSchema.index(
     default_language: 'english',
   },
 );
+// Low-stock alerts: a PARTIAL index containing only active products with stock <= 10.
+// It stays tiny however large the catalogue grows, and queries with stock <= 5 can use it.
+productSchema.index(
+  { stock: 1 },
+  { name: 'low_stock', partialFilterExpression: { isActive: true, stock: { $lte: 10 } } },
+);
 // Seller dashboard: "my products, newest first".
 productSchema.index({ sellerId: 1, createdAt: -1 }, { name: 'seller_newest' });
 

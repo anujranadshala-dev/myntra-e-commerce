@@ -151,7 +151,7 @@ describe('GET /products/:id and /suggest', () => {
 
   it('suggests brands by prefix', async () => {
     const res = await request(app).get('/api/v1/products/suggest?q=ro').expect(200);
-    expect(res.body.data).toContain('Roadster');
+    expect(res.body.data.terms).toContain('Roadster');
   });
 });
 

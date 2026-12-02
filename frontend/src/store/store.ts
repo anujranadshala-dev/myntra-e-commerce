@@ -1,23 +1,39 @@
-import { configureStore } from '@reduxjs/toolkit';
+import { configureStore, createListenerMiddleware } from '@reduxjs/toolkit';
 import { setupListeners } from '@reduxjs/toolkit/query';
 import { baseApi } from '@/api/baseApi';
-import authReducer from './slices/authSlice';
-import cartReducer from './slices/cartSlice';
+import authReducer, { sessionEnded, sessionStarted } from './slices/authSlice';
 import filterReducer from './slices/filterSlice';
-import orderReducer from './slices/orderSlice';
-import wishlistReducer from './slices/wishlistSlice';
+import uiReducer from './slices/uiSlice';
+
+/**
+ * Session changes and the API cache:
+ *  - logout/expiry → wipe the whole cache, so the next person on this browser never sees the previous user's bag
+ *  - login → refetch user-scoped data (cart, wishlist, addresses, orders)
+ */
+const sessionListener = createListenerMiddleware();
+sessionListener.startListening({
+  actionCreator: sessionEnded,
+  effect: (_action, api) => {
+    api.dispatch(baseApi.util.resetApiState());
+  },
+});
+sessionListener.startListening({
+  actionCreator: sessionStarted,
+  effect: (_action, api) => {
+    api.dispatch(baseApi.util.invalidateTags(['Cart', 'Wishlist', 'Addresses', 'Orders']));
+  },
+});
 
 export const makeStore = () =>
   configureStore({
     reducer: {
       [baseApi.reducerPath]: baseApi.reducer,
       auth: authReducer,
-      cart: cartReducer,
       filter: filterReducer,
-      order: orderReducer,
-      wishlist: wishlistReducer,
+      ui: uiReducer,
     },
-    middleware: getDefaultMiddleware => getDefaultMiddleware().concat(baseApi.middleware),
+    middleware: getDefaultMiddleware =>
+      getDefaultMiddleware().prepend(sessionListener.middleware).concat(baseApi.middleware),
   });
 
 export const store = makeStore();
