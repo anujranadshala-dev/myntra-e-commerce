@@ -147,4 +147,7 @@ function createProvider(): PaymentProvider {
 
 export const paymentProvider = createProvider();
 export const mockProvider = paymentProvider instanceof MockProvider ? paymentProvider : null;
+
+/** Online payment works if real keys are set, or the mock is allowed (always outside production). */
+export const onlinePaymentsAvailable = () => !mockProvider || !isProduction || env.ALLOW_MOCK_PAYMENTS;
 export const mockWebhookSignature = (rawBody: string) => hmacHex(MOCK_SECRET, rawBody);

@@ -10,7 +10,7 @@ your bag through tool calling.
 
 **Live demo:** _add your Vercel URL here_ · **API docs:** _`<render-url>/api/docs`_ · **Demo video:** _add link_
 
-> Demo logins: shopper `john@example.com / password123` · seller `seller@example.com / seller1234` · admin `john@admin.com / admin1234`
+> Demo logins: shopper `john@example.com / password123` · seller `seller@example.com / seller1234` · admin access on request
 
 ---
 

@@ -32,6 +32,18 @@ describe('health', () => {
     expect(res.body).toMatchObject({ success: true, data: { status: 'ok' } });
   });
 
+  it('resolves the real client IP behind two proxies (Vercel edge + Render LB) with TRUST_PROXY=2', async () => {
+    const proxied = createApp();
+    proxied.set('trust proxy', 2);
+    // Each proxy appends the address it received the request from: [client, vercel-edge], socket = render LB.
+    const res = await request(proxied)
+      .get('/api/v1/health')
+      .set('X-Forwarded-For', '198.51.100.1, 203.0.113.7, 76.76.21.21')
+      .expect(200);
+    // The spoofed left-most entry is ignored: only the hops our own proxies added are trusted.
+    expect(res.body.data.clientIp).toBe('203.0.113.7');
+  });
+
   it('GET /api/v1/health/ready → 200 when MongoDB is up', async () => {
     const res = await request(app).get('/api/v1/health/ready').expect(200);
     expect(res.body.data.checks.database.status).toBe('up');

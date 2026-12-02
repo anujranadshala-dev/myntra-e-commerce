@@ -9,7 +9,7 @@ import { Cart } from '../cart/cart.model.js';
 import { buildCartView, getOrCreateCart } from '../cart/cart.service.js';
 import { Product } from '../products/product.model.js';
 import { User, type Role } from '../users/user.model.js';
-import { paymentProvider } from '../payments/payment.provider.js';
+import { onlinePaymentsAvailable, paymentProvider } from '../payments/payment.provider.js';
 import { CANCELLABLE, Order, TRANSITIONS, type OrderDocument, type OrderStatus } from './order.model.js';
 
 const log = logger.child({ module: 'orders' });
@@ -152,6 +152,10 @@ export async function placeOrder(userId: string, input: PlaceOrderInput, idempot
   const orderNumber = newOrderNumber();
   const now = new Date();
   const isOnline = input.paymentMethod === 'RAZORPAY';
+  if (isOnline && !onlinePaymentsAvailable()) {
+    // Refuse up front rather than create an order nobody can pay for.
+    throw ApiError.serviceUnavailable('Online payment is not available right now. Please choose Cash on Delivery.');
+  }
 
   // 4. External call BEFORE the transaction. Transactions may be retried and must not contain side effects.
   //    If the transaction then fails, the gateway order is simply never paid (harmless).
