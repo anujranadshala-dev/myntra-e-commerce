@@ -25,6 +25,14 @@ jobs:
       SEED_ORDERS: "300"
       EMBED_LIMIT: ${{ inputs.embed_limit }}
     steps:
+      # Fail in seconds with instructions, instead of after installing everything.
+      - name: Check the GEMINI_API_KEY secret
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "::error title=Missing secret::Add GEMINI_API_KEY under GitHub → Settings → Secrets and variables → Actions → New repository secret (get a key at https://aistudio.google.com/apikey), then re-run."
+            exit 1
+          fi
+          echo "GEMINI_API_KEY is set (value is masked in logs)."
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:

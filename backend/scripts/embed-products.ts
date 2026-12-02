@@ -37,7 +37,11 @@ async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
 async function main() {
   const embedder = getEmbedder();
   if (!embedder) {
-    console.error('GEMINI_API_KEY is not set in backend/.env. Get one at https://aistudio.google.com/apikey');
+    console.error(
+      process.env.CI
+        ? 'GEMINI_API_KEY is not set. Add it as a repository secret: Settings → Secrets and variables → Actions.'
+        : 'GEMINI_API_KEY is not set in backend/.env. Get one at https://aistudio.google.com/apikey',
+    );
     process.exitCode = 1;
     return;
   }
