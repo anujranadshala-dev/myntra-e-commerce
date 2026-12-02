@@ -41,14 +41,14 @@ export const OrderTrackingStepper: React.FC<OrderTrackingStepperProps> = ({ orde
     >
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between border-b border-[#eaeaec] pb-4 gap-3">
         <div>
-          <span className="text-[10px] font-black text-[#ff3f6c] uppercase tracking-widest block">Order</span>
+          <span className="text-[10px] font-black text-[#d81b55] uppercase tracking-widest block">Order</span>
           <h3 className="text-sm font-black text-[#282c3f]">{order.orderNumber}</h3>
-          <p className="text-[11px] text-[#9496a2]">Placed on {formatDate(order.createdAt)}</p>
+          <p className="text-[11px] text-[#696b79]">Placed on {formatDate(order.createdAt)}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {!isCancelled && !isAwaitingPayment && (
             <span className="flex items-center gap-2 bg-[#f5f5f6] text-[#282c3f] px-3 py-1.5 border border-[#eaeaec] text-xs font-bold">
-              <Calendar className="w-3.5 h-3.5 text-[#ff3f6c]" aria-hidden="true" />
+              <Calendar className="w-3.5 h-3.5 text-[#d81b55]" aria-hidden="true" />
               Estimated delivery: {formatDate(order.estimatedDeliveryDate)}
             </span>
           )}
@@ -77,7 +77,7 @@ export const OrderTrackingStepper: React.FC<OrderTrackingStepperProps> = ({ orde
         <div className="relative py-4">
           <div className="absolute top-1/2 left-4 right-4 h-1 bg-[#eaeaec] -translate-y-1/2 z-0" />
           <div
-            className="absolute top-1/2 left-4 h-1 bg-[#ff3f6c] -translate-y-1/2 z-0 transition-all duration-500"
+            className="absolute top-1/2 left-4 h-1 bg-[#d81b55] -translate-y-1/2 z-0 transition-all duration-500"
             style={{ width: `${Math.max(0, (currentStageIndex / (STAGES.length - 1)) * 95)}%` }}
           />
           <ol className="relative z-10 flex justify-between items-center">
@@ -94,8 +94,8 @@ export const OrderTrackingStepper: React.FC<OrderTrackingStepperProps> = ({ orde
                   <div
                     className={`w-10 h-10 flex items-center justify-center transition-all ${
                       isCompleted
-                        ? 'bg-[#ff3f6c] text-white shadow-xs'
-                        : 'bg-white border-2 border-[#eaeaec] text-[#9496a2]'
+                        ? 'bg-[#d81b55] text-white shadow-xs'
+                        : 'bg-white border-2 border-[#eaeaec] text-[#696b79]'
                     } ${isCurrent ? 'ring-4 ring-rose-100 scale-110' : ''}`}
                   >
                     {isCompleted ? (
@@ -105,7 +105,7 @@ export const OrderTrackingStepper: React.FC<OrderTrackingStepperProps> = ({ orde
                     )}
                   </div>
                   <span
-                    className={`text-[10px] font-black uppercase mt-2 text-center max-w-[70px] ${isCompleted ? 'text-[#282c3f]' : 'text-[#9496a2]'}`}
+                    className={`text-[10px] font-black uppercase mt-2 text-center max-w-[70px] ${isCompleted ? 'text-[#282c3f]' : 'text-[#696b79]'}`}
                   >
                     {ORDER_STATUS_LABEL[stage.status]}
                   </span>
@@ -122,12 +122,12 @@ export const OrderTrackingStepper: React.FC<OrderTrackingStepperProps> = ({ orde
           {[...order.statusHistory].reverse().map((hist, idx) => (
             <li key={idx} className="pt-2 text-xs flex justify-between items-start gap-4">
               <div>
-                <span className="font-extrabold text-[#ff3f6c] uppercase text-[11px]">
+                <span className="font-extrabold text-[#d81b55] uppercase text-[11px]">
                   {ORDER_STATUS_LABEL[hist.status]}
                 </span>
                 {hist.note && <p className="text-[#696b79] font-medium">{hist.note}</p>}
               </div>
-              <time dateTime={hist.at} className="text-[10px] font-semibold text-[#9496a2] shrink-0">
+              <time dateTime={hist.at} className="text-[10px] font-semibold text-[#696b79] shrink-0">
                 {new Date(hist.at).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' })}
               </time>
             </li>
@@ -154,14 +154,14 @@ export const OrderTrackingStepper: React.FC<OrderTrackingStepperProps> = ({ orde
                 {item.slug ? (
                   <Link
                     to={`/product/${item.slug}`}
-                    className="text-[#696b79] font-medium truncate block hover:text-[#ff3f6c]"
+                    className="text-[#696b79] font-medium truncate block hover:text-[#d81b55]"
                   >
                     {item.title}
                   </Link>
                 ) : (
                   <p className="text-[#696b79] font-medium truncate">{item.title}</p>
                 )}
-                <div className="flex gap-2 text-[#9496a2] text-[10px] font-bold mt-0.5">
+                <div className="flex gap-2 text-[#696b79] text-[10px] font-bold mt-0.5">
                   <span>Size: {item.size}</span>
                   <span>Qty: {item.quantity}</span>
                 </div>
@@ -174,7 +174,7 @@ export const OrderTrackingStepper: React.FC<OrderTrackingStepperProps> = ({ orde
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs bg-[#f5f5f6] p-4 border border-[#eaeaec]">
         <div>
-          <span className="text-[10px] font-black uppercase tracking-wider text-[#9496a2] block mb-1">
+          <span className="text-[10px] font-black uppercase tracking-wider text-[#696b79] block mb-1">
             Shipping Address
           </span>
           <p className="font-extrabold text-[#282c3f]">{order.shippingAddress.name}</p>
@@ -188,7 +188,7 @@ export const OrderTrackingStepper: React.FC<OrderTrackingStepperProps> = ({ orde
           <p className="text-[#282c3f] font-extrabold mt-1">Phone: {order.shippingAddress.mobile}</p>
         </div>
         <div>
-          <span className="text-[10px] font-black uppercase tracking-wider text-[#9496a2] block mb-1">
+          <span className="text-[10px] font-black uppercase tracking-wider text-[#696b79] block mb-1">
             Payment
           </span>
           <p className="font-extrabold text-[#282c3f]">
@@ -198,14 +198,14 @@ export const OrderTrackingStepper: React.FC<OrderTrackingStepperProps> = ({ orde
             Status: {PAYMENT_STATUS_LABEL[order.payment.status]}
           </p>
           {order.payment.paymentId && (
-            <p className="text-[#9496a2] text-[10px] break-all">Payment ID: {order.payment.paymentId}</p>
+            <p className="text-[#696b79] text-[10px] break-all">Payment ID: {order.payment.paymentId}</p>
           )}
           {order.pricing.couponCode && (
             <p className="text-[#696b79] text-[11px]">
               Coupon {order.pricing.couponCode}: -{formatPrice(order.pricing.couponDiscount)}
             </p>
           )}
-          <p className="text-[#ff3f6c] font-black text-sm mt-2">
+          <p className="text-[#d81b55] font-black text-sm mt-2">
             {order.payment.status === 'PAID' ? 'Total paid' : 'Amount payable'}:{' '}
             {formatPrice(order.pricing.totalAmount)}
           </p>

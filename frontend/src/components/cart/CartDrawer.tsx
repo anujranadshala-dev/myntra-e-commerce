@@ -61,15 +61,15 @@ export const CartDrawer: React.FC = () => {
     <Modal onClose={close} title="Shopping bag" variant="drawer" maxWidth="max-w-md">
       <div className="p-4 sm:p-6 border-b border-gray-100 flex items-center justify-between bg-white">
         <div className="flex items-center gap-2">
-          <ShoppingBag className="w-5 h-5 text-rose-600" aria-hidden="true" />
+          <ShoppingBag className="w-5 h-5 text-rose-700" aria-hidden="true" />
           <p className="text-base font-extrabold text-gray-900 uppercase tracking-tight">
-            Shopping Bag <span className="text-xs text-rose-600">({summary?.itemCount ?? 0} items)</span>
+            Shopping Bag <span className="text-xs text-rose-700">({summary?.itemCount ?? 0} items)</span>
           </p>
         </div>
         <button
           onClick={close}
           aria-label="Close bag"
-          className="p-1 text-gray-400 hover:text-gray-700 rounded-lg"
+          className="p-1 text-gray-500 hover:text-gray-700 rounded-lg"
         >
           <X className="w-5 h-5" />
         </button>
@@ -78,7 +78,7 @@ export const CartDrawer: React.FC = () => {
       <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
         {isLoading ? (
           <div className="py-16 flex justify-center" role="status">
-            <Loader2 className="w-6 h-6 animate-spin text-rose-600" aria-label="Loading bag" />
+            <Loader2 className="w-6 h-6 animate-spin text-rose-700" aria-label="Loading bag" />
           </div>
         ) : items.length === 0 ? (
           <div className="py-16 text-center space-y-4">
@@ -101,7 +101,7 @@ export const CartDrawer: React.FC = () => {
             {/* Coupons */}
             <div className="bg-rose-50/60 border border-rose-100 p-3.5 rounded-xl space-y-2">
               <div className="flex items-center gap-2 text-xs font-bold text-rose-800">
-                <Tag className="w-4 h-4 text-rose-600" aria-hidden="true" />
+                <Tag className="w-4 h-4 text-rose-700" aria-hidden="true" />
                 <span>Apply Coupons</span>
               </div>
               {summary?.couponCode ? (
@@ -114,7 +114,7 @@ export const CartDrawer: React.FC = () => {
                   </div>
                   <button
                     onClick={() => removeCoupon()}
-                    className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
+                    className="text-[11px] font-bold text-rose-700 hover:underline cursor-pointer"
                   >
                     Remove
                   </button>
@@ -142,7 +142,7 @@ export const CartDrawer: React.FC = () => {
                     </button>
                   </form>
                   {couponError && (
-                    <p role="alert" className="text-[11px] font-bold text-rose-600">
+                    <p role="alert" className="text-[11px] font-bold text-rose-700">
                       {couponError}
                     </p>
                   )}
@@ -190,8 +190,8 @@ export const CartDrawer: React.FC = () => {
           )}
           <div className="flex items-center justify-between mb-3">
             <div>
-              <span className="text-[10px] font-extrabold uppercase text-gray-400 block">Total Amount</span>
-              <span className="text-lg font-black text-rose-600">{formatPrice(summary.totalAmount)}</span>
+              <span className="text-[10px] font-extrabold uppercase text-gray-500 block">Total Amount</span>
+              <span className="text-lg font-black text-rose-700">{formatPrice(summary.totalAmount)}</span>
             </div>
             <button
               onClick={proceedToCheckout}
@@ -202,8 +202,8 @@ export const CartDrawer: React.FC = () => {
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
-          <div className="flex items-center justify-center gap-1.5 text-[10px] text-gray-400 font-semibold">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
+          <div className="flex items-center justify-center gap-1.5 text-[10px] text-gray-500 font-semibold">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
             <span>Prices and stock are verified at checkout</span>
           </div>
         </div>
@@ -257,7 +257,7 @@ const CartLineRow: React.FC<{ item: CartLine; onNavigate: () => void }> = ({ ite
             </div>
             <button
               onClick={() => removeItem(item.id)}
-              className="text-gray-400 hover:text-rose-600 p-1"
+              className="text-gray-500 hover:text-rose-700 p-1"
               aria-label={`Remove ${p?.title ?? 'item'} from bag`}
             >
               <Trash2 className="w-4 h-4" />
@@ -299,7 +299,7 @@ const CartLineRow: React.FC<{ item: CartLine; onNavigate: () => void }> = ({ ite
           <div className="mt-2 flex items-baseline gap-2">
             <span className="font-bold text-xs text-gray-900">{formatPrice(p.price * item.quantity)}</span>
             {p.originalPrice > p.price && (
-              <span className="text-[11px] text-gray-400 line-through font-medium">
+              <span className="text-[11px] text-gray-500 line-through font-medium">
                 {formatPrice(p.originalPrice * item.quantity)}
               </span>
             )}

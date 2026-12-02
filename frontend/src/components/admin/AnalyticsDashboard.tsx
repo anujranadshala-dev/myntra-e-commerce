@@ -88,7 +88,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ scope })
 
       {isLoading ? (
         <div className="py-20 flex justify-center" role="status">
-          <Loader2 className="w-6 h-6 animate-spin text-gray-400" aria-label="Loading analytics" />
+          <Loader2 className="w-6 h-6 animate-spin text-gray-500" aria-label="Loading analytics" />
         </div>
       ) : isError || !data ? (
         <div role="alert" className="py-12 text-center space-y-3">
@@ -96,7 +96,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ scope })
           <p className="text-xs text-gray-500">{getApiError(error).message}</p>
           <button
             onClick={() => refetch()}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-600 cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-700 cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" /> Retry
           </button>
@@ -229,7 +229,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ scope })
                               {p.slug ? (
                                 <Link
                                   to={`/product/${p.slug}`}
-                                  className="block truncate font-semibold text-gray-900 hover:text-rose-600"
+                                  className="block truncate font-semibold text-gray-900 hover:text-rose-700"
                                 >
                                   {p.title}
                                 </Link>
@@ -257,7 +257,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ scope })
                     <li key={p.id} className="py-2 flex items-center justify-between gap-3">
                       <Link
                         to={`/product/${p.slug}`}
-                        className="min-w-0 truncate font-semibold text-gray-900 hover:text-rose-600"
+                        className="min-w-0 truncate font-semibold text-gray-900 hover:text-rose-700"
                       >
                         <span className="font-extrabold uppercase text-[10px] text-gray-500 mr-1.5">
                           {p.brand}
@@ -324,7 +324,7 @@ const KpiTile: React.FC<KpiTileProps> = ({
   let delta: React.ReactNode = null;
   if (current !== undefined && previous !== undefined) {
     if (previous === 0) {
-      delta = <span className="text-gray-400">no prior data</span>;
+      delta = <span className="text-gray-500">no prior data</span>;
     } else {
       const pct = ((current - previous) / previous) * 100;
       const flat = Math.abs(pct) < 0.5;
@@ -336,7 +336,7 @@ const KpiTile: React.FC<KpiTileProps> = ({
         >
           <Icon className="w-3.5 h-3.5" aria-hidden="true" />
           {flat ? 'flat' : `${pct > 0 ? '+' : ''}${pct.toFixed(1)}%`}
-          <span className="font-medium text-gray-400 ml-1">vs prev.</span>
+          <span className="font-medium text-gray-500 ml-1">vs prev.</span>
         </span>
       );
     }
@@ -364,7 +364,7 @@ const PaymentSplit: React.FC<{ methods: { method: string; orders: number }[] }> 
             </span>
           </li>
         ))}
-        {methods.length === 0 && <li className="text-gray-400">–</li>}
+        {methods.length === 0 && <li className="text-gray-500">–</li>}
       </ul>
     </div>
   );

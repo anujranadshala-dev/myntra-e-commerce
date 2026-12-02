@@ -10,7 +10,7 @@ const DISCOUNT_OPTIONS = [10, 30, 50, 60];
 const RATING_OPTIONS = [4, 3, 2];
 
 const optionClass =
-  'flex items-center gap-2.5 cursor-pointer text-xs font-semibold text-[#696b79] hover:text-[#ff3f6c]';
+  'flex items-center gap-2.5 cursor-pointer text-xs font-semibold text-[#696b79] hover:text-[#d81b55]';
 const headingClass = 'text-[11px] font-black uppercase tracking-wider text-[#282c3f]';
 
 export const ProductFilterSidebar: React.FC = () => {
@@ -36,12 +36,12 @@ export const ProductFilterSidebar: React.FC = () => {
       {/* Header */}
       <div className="flex items-center justify-between pb-4 border-b border-[#eaeaec]">
         <div className="flex items-center gap-2 text-[#282c3f] font-black text-xs uppercase tracking-widest">
-          <Filter className="w-4 h-4 text-[#ff3f6c]" aria-hidden="true" />
+          <Filter className="w-4 h-4 text-[#d81b55]" aria-hidden="true" />
           <span>Filters</span>
         </div>
         <button
           onClick={() => dispatch(resetFilters())}
-          className="flex items-center gap-1 text-[11px] font-extrabold text-[#ff3f6c] hover:text-[#282c3f] transition-colors cursor-pointer"
+          className="flex items-center gap-1 text-[11px] font-extrabold text-[#d81b55] hover:text-[#282c3f] transition-colors cursor-pointer"
         >
           <RotateCcw className="w-3 h-3" aria-hidden="true" />
           <span>CLEAR ALL</span>
@@ -59,7 +59,7 @@ export const ProductFilterSidebar: React.FC = () => {
                 name="category"
                 checked={filters.category === cat}
                 onChange={() => dispatch(setFilters({ category: cat }))}
-                className="accent-[#ff3f6c]"
+                className="accent-[#d81b55]"
               />
               <span>{cat === 'All' ? 'All Categories' : cat}</span>
             </label>
@@ -71,7 +71,7 @@ export const ProductFilterSidebar: React.FC = () => {
       <fieldset className="space-y-3 pb-5 border-b border-[#eaeaec]">
         <legend className={`${headingClass} mb-3`}>Brand</legend>
         <div className="relative">
-          <Search className="w-3.5 h-3.5 text-[#9496a2] absolute left-2.5 top-2.5" aria-hidden="true" />
+          <Search className="w-3.5 h-3.5 text-[#696b79] absolute left-2.5 top-2.5" aria-hidden="true" />
           <input
             type="text"
             aria-label="Search brands"
@@ -88,14 +88,14 @@ export const ProductFilterSidebar: React.FC = () => {
                 type="checkbox"
                 checked={filters.brands.includes(name)}
                 onChange={() => dispatch(toggleBrand(name))}
-                className="accent-[#ff3f6c]"
+                className="accent-[#d81b55]"
               />
               <span className="flex-1">{name}</span>
-              <span className="text-[10px] text-[#9496a2]">{count}</span>
+              <span className="text-[10px] text-[#696b79]">{count}</span>
             </label>
           ))}
           {visibleBrands.length === 0 && (
-            <p className="text-[11px] text-[#9496a2] italic">No brand matches search</p>
+            <p className="text-[11px] text-[#696b79] italic">No brand matches search</p>
           )}
         </div>
       </fieldset>
@@ -106,7 +106,7 @@ export const ProductFilterSidebar: React.FC = () => {
           <label htmlFor="price-range" className={headingClass}>
             Price
           </label>
-          <span className="text-xs font-black text-[#ff3f6c]">Up to {formatPrice(filters.maxPrice)}</span>
+          <span className="text-xs font-black text-[#d81b55]">Up to {formatPrice(filters.maxPrice)}</span>
         </div>
         <input
           id="price-range"
@@ -116,9 +116,9 @@ export const ProductFilterSidebar: React.FC = () => {
           step={PRICE_SLIDER.step}
           value={filters.maxPrice}
           onChange={e => dispatch(setFilters({ maxPrice: Number(e.target.value) }))}
-          className="w-full accent-[#ff3f6c] cursor-pointer"
+          className="w-full accent-[#d81b55] cursor-pointer"
         />
-        <div className="flex justify-between text-[11px] text-[#9496a2] font-semibold">
+        <div className="flex justify-between text-[11px] text-[#696b79] font-semibold">
           <span>{formatPrice(PRICE_SLIDER.min)}</span>
           <span>{formatPrice(PRICE_SLIDER.max)}</span>
         </div>
@@ -135,7 +135,7 @@ export const ProductFilterSidebar: React.FC = () => {
                 name="discount"
                 checked={filters.discountMin === val}
                 onChange={() => dispatch(setFilters({ discountMin: val }))}
-                className="accent-[#ff3f6c]"
+                className="accent-[#d81b55]"
               />
               <span>{val === 0 ? 'Any discount' : `${val}% and above`}</span>
             </label>
@@ -154,7 +154,7 @@ export const ProductFilterSidebar: React.FC = () => {
                 name="rating"
                 checked={filters.minRating === star}
                 onChange={() => dispatch(setFilters({ minRating: star }))}
-                className="accent-[#ff3f6c]"
+                className="accent-[#d81b55]"
               />
               {star === 0 ? (
                 <span>Any rating</span>

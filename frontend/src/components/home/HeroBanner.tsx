@@ -60,11 +60,11 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({ onSelectCategory }) => {
         <div className="absolute top-0 right-0 w-48 h-full bg-[#f5f5f6] z-0 opacity-60 hidden sm:block" />
 
         <div className="relative z-10 space-y-4">
-          <p className="uppercase tracking-[4px] text-xs font-black text-[#ff3f6c]">{banner.eyebrow}</p>
+          <p className="uppercase tracking-[4px] text-xs font-black text-[#d81b55]">{banner.eyebrow}</p>
 
           <h1 className="font-editorial text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-black text-[#282c3f] leading-[0.9] tracking-tight">
             {banner.title} <br />
-            <span className="font-normal italic text-[#ff3f6c]">{banner.titleItalic}</span>
+            <span className="font-normal italic text-[#d81b55]">{banner.titleItalic}</span>
           </h1>
 
           <p className="max-w-md text-xs sm:text-sm text-[#696b79] leading-relaxed font-medium pt-1">
@@ -74,12 +74,12 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({ onSelectCategory }) => {
           <div className="pt-4 flex items-center gap-4">
             <button
               onClick={() => onSelectCategory?.(banner.category)}
-              className="bg-[#282c3f] hover:bg-[#ff3f6c] text-white px-8 py-4 text-xs font-black tracking-[1.5px] uppercase transition-colors cursor-pointer flex items-center gap-3 shadow-md"
+              className="bg-[#282c3f] hover:bg-[#d81b55] text-white px-8 py-4 text-xs font-black tracking-[1.5px] uppercase transition-colors cursor-pointer flex items-center gap-3 shadow-md"
             >
               <span>EXPLORE COLLECTION</span>
               <ArrowRight className="w-4 h-4" />
             </button>
-            <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#ff905a] bg-amber-50 px-3 py-1.5 border border-amber-200">
+            <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#c2410c] bg-amber-50 px-3 py-1.5 border border-amber-200">
               {banner.tag}
             </span>
           </div>
@@ -93,7 +93,7 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({ onSelectCategory }) => {
               onClick={() => setCurrentIdx(idx)}
               className={`w-14 h-18 overflow-hidden transition-all border-2 ${
                 currentIdx === idx
-                  ? 'border-[#ff3f6c] scale-105 shadow-md'
+                  ? 'border-[#d81b55] scale-105 shadow-md'
                   : 'border-[#eaeaec] opacity-60 hover:opacity-100'
               }`}
             >
@@ -122,12 +122,14 @@ export const HeroBanner: React.FC<HeroBannerProps> = ({ onSelectCategory }) => {
         <div className="absolute bottom-4 right-4 flex gap-2 z-20">
           <button
             onClick={() => setCurrentIdx((currentIdx - 1 + BANNERS.length) % BANNERS.length)}
+            aria-label="Previous banner"
             className="w-10 h-10 bg-white/90 hover:bg-white text-[#282c3f] flex items-center justify-center border border-[#eaeaec] shadow-sm transition-all"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
           <button
             onClick={() => setCurrentIdx((currentIdx + 1) % BANNERS.length)}
+            aria-label="Next banner"
             className="w-10 h-10 bg-white/90 hover:bg-white text-[#282c3f] flex items-center justify-center border border-[#eaeaec] shadow-sm transition-all"
           >
             <ChevronRight className="w-5 h-5" />

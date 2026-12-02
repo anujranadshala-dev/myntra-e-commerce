@@ -63,7 +63,7 @@ export const AuthModal: React.FC = () => {
         >
           <X className="w-5 h-5" />
         </button>
-        <div className="w-12 h-12 bg-white text-rose-600 rounded-xl font-black text-2xl flex items-center justify-center mx-auto shadow-lg mb-2">
+        <div className="w-12 h-12 bg-white text-rose-700 rounded-xl font-black text-2xl flex items-center justify-center mx-auto shadow-lg mb-2">
           M
         </div>
         <p className="text-lg font-black uppercase tracking-tight">Login or Signup</p>
@@ -85,7 +85,7 @@ export const AuthModal: React.FC = () => {
               aria-selected={mode === m}
               onClick={() => switchMode(m)}
               className={`flex-1 py-2.5 text-center border-b-2 transition-colors ${
-                mode === m ? 'border-rose-600 text-rose-600' : 'border-transparent text-gray-400'
+                mode === m ? 'border-rose-600 text-rose-700' : 'border-transparent text-gray-500'
               }`}
             >
               {m === 'login' ? 'Login' : 'Register'}
@@ -96,7 +96,7 @@ export const AuthModal: React.FC = () => {
         <form onSubmit={handleSubmit} className="space-y-3.5">
           {mode === 'register' && (
             <div className="relative">
-              <UserIcon className="w-4 h-4 text-gray-400 absolute left-3 top-3" aria-hidden="true" />
+              <UserIcon className="w-4 h-4 text-gray-500 absolute left-3 top-3" aria-hidden="true" />
               <input
                 type="text"
                 required
@@ -112,7 +112,7 @@ export const AuthModal: React.FC = () => {
           )}
 
           <div className="relative">
-            <Mail className="w-4 h-4 text-gray-400 absolute left-3 top-3" aria-hidden="true" />
+            <Mail className="w-4 h-4 text-gray-500 absolute left-3 top-3" aria-hidden="true" />
             <input
               type="email"
               required
@@ -126,7 +126,7 @@ export const AuthModal: React.FC = () => {
           </div>
 
           <div className="relative">
-            <Lock className="w-4 h-4 text-gray-400 absolute left-3 top-3" aria-hidden="true" />
+            <Lock className="w-4 h-4 text-gray-500 absolute left-3 top-3" aria-hidden="true" />
             <input
               type="password"
               required
@@ -149,14 +149,14 @@ export const AuthModal: React.FC = () => {
                 className="accent-rose-600"
               />
               Register as a seller
-              <span className="text-[10px] font-bold text-gray-400">(lets you list products)</span>
+              <span className="text-[10px] font-bold text-gray-500">(lets you list products)</span>
             </label>
           )}
 
           {errorText && (
             <p
               role="alert"
-              className="text-xs font-bold text-rose-600 bg-rose-50 p-2.5 rounded-lg border border-rose-200"
+              className="text-xs font-bold text-rose-700 bg-rose-50 p-2.5 rounded-lg border border-rose-200"
             >
               {errorText}
             </p>

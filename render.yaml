@@ -1,0 +1,39 @@
+# Render Blueprint for the API: https://render.com/docs/blueprint-spec
+# New → Blueprint → pick this repo. Secrets marked `sync: false` are entered in the Render dashboard.
+services:
+  - type: web
+    name: myntra-api
+    runtime: node
+    rootDir: backend
+    plan: free # sleeps after inactivity, so the first request can take ~30-60s ("cold start")
+    region: singapore # closest Render region to India
+    buildCommand: npm ci && npm run build
+    startCommand: node dist/server.js
+    # Readiness probe: only routes traffic once MongoDB is reachable.
+    healthCheckPath: /api/v1/health/ready
+    autoDeploy: true # deploy on every push to main (CI must pass first; see branch protection)
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 22
+      - key: LOG_LEVEL
+        value: info
+      - key: TRUST_PROXY
+        value: 1 # Render's load balancer, needed for correct client IPs in rate limiting
+      - key: COOKIE_SAMESITE
+        value: lax # the web app calls the API through a same-origin Vercel rewrite
+      - key: CORS_ORIGINS
+        sync: false # e.g. https://myntra-clone.vercel.app
+      - key: MONGODB_URI
+        sync: false # Atlas connection string
+      - key: JWT_ACCESS_SECRET
+        generateValue: true # Render generates a strong random value
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false

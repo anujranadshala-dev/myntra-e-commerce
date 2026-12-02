@@ -12,9 +12,9 @@ export default defineConfig({
   },
   server: {
     port: 3000,
-    // The backend (Phase 1) will run on :5000; proxying avoids CORS issues in development.
+    // Same-origin API in development (no CORS, first-party cookies). E2E points this at its own API instance.
     proxy: {
-      '/api': 'http://localhost:5000',
+      '/api': process.env.VITE_API_PROXY_TARGET ?? 'http://localhost:5000',
     },
   },
 });

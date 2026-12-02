@@ -11,7 +11,7 @@ export const TrendingStrip: React.FC = () => {
   return (
     <section aria-labelledby="trending-heading" className="mb-8">
       <div className="flex items-center gap-2 mb-3">
-        <Flame className="w-4 h-4 text-[#ff3f6c]" aria-hidden="true" />
+        <Flame className="w-4 h-4 text-[#d81b55]" aria-hidden="true" />
         <h2 id="trending-heading" className="text-sm font-extrabold uppercase tracking-wider text-gray-900">
           Trending this week
         </h2>

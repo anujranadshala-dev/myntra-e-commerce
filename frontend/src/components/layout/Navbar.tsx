@@ -133,19 +133,20 @@ export const Navbar: React.FC = () => {
             <Link
               to="/"
               onClick={() => dispatch(resetFilters())}
-              aria-label="Myntra home"
               className="flex items-center gap-2 group text-left cursor-pointer"
             >
-              <div className="w-11 h-11 bg-[#ff3f6c] flex items-center justify-center text-white font-black text-2xl shadow-sm group-hover:scale-105 transition-transform rounded-xs">
+              <div className="w-11 h-11 bg-[#d81b55] flex items-center justify-center text-white font-black text-2xl shadow-sm group-hover:scale-105 transition-transform rounded-xs">
                 <svg viewBox="0 0 100 100" className="w-7 h-7 fill-white" aria-hidden="true">
                   <path d="M50 0 L100 50 L50 100 L0 50 Z" />
                 </svg>
               </div>
+              {/* On phones the wordmark is hidden, so screen readers get a text alternative instead. */}
+              <span className="sr-only sm:hidden">MYNTRA home</span>
               <div className="hidden sm:block">
                 <span className="text-xl font-black tracking-tight text-[#282c3f] block leading-none font-editorial italic">
-                  MYNTRA
+                  MYNTRA{' '}
                 </span>
-                <span className="text-[9px] font-extrabold text-[#ff3f6c] tracking-widest uppercase">
+                <span className="text-[9px] font-extrabold text-[#d81b55] tracking-widest uppercase">
                   Editorial Collective
                 </span>
               </div>
@@ -166,15 +167,15 @@ export const Navbar: React.FC = () => {
                   <button
                     onClick={() => goHomeWith({ category: cat })}
                     aria-current={activeCategory === cat ? 'page' : undefined}
-                    className={`hover:text-[#ff3f6c] transition-colors py-7 border-b-[3px] font-semibold text-[13px] tracking-wide relative cursor-pointer ${
+                    className={`hover:text-[#d81b55] transition-colors py-7 border-b-[3px] font-semibold text-[13px] tracking-wide relative cursor-pointer ${
                       activeCategory === cat
-                        ? 'border-[#ff3f6c] text-[#ff3f6c]'
+                        ? 'border-[#d81b55] text-[#d81b55]'
                         : 'border-transparent text-[#282c3f]'
                     }`}
                   >
                     {cat}
                     {cat === 'Women' && (
-                      <span className="absolute top-3 -right-3 text-[9px] font-extrabold text-[#ff905a] tracking-normal uppercase">
+                      <span className="absolute top-3 -right-3 text-[9px] font-extrabold text-[#c2410c] tracking-normal uppercase">
                         NEW
                       </span>
                     )}
@@ -186,7 +187,7 @@ export const Navbar: React.FC = () => {
                         <div key={group.heading}>
                           <h4
                             className={`text-[11px] font-extrabold uppercase mb-2 border-b border-[#eaeaec] pb-1 ${
-                              group.accent ? 'text-[#ff3f6c]' : 'text-[#282c3f]'
+                              group.accent ? 'text-[#d81b55]' : 'text-[#282c3f]'
                             }`}
                           >
                             {group.heading}
@@ -195,7 +196,7 @@ export const Navbar: React.FC = () => {
                             {group.links.map(link => (
                               <li key={link.label}>
                                 <button
-                                  className="hover:text-[#ff3f6c] cursor-pointer text-left"
+                                  className="hover:text-[#d81b55] cursor-pointer text-left"
                                   onClick={() => goHomeWith({ ...link.filters, category: cat })}
                                 >
                                   {link.label}
@@ -223,7 +224,7 @@ export const Navbar: React.FC = () => {
               className="relative flex items-center"
             >
               <Search
-                className="absolute left-3 w-4 h-4 text-[#9496a2] pointer-events-none"
+                className="absolute left-3 w-4 h-4 text-[#696b79] pointer-events-none"
                 aria-hidden="true"
               />
               <input
@@ -243,7 +244,7 @@ export const Navbar: React.FC = () => {
                   type="button"
                   aria-label="Clear search"
                   onClick={() => commitSearch('')}
-                  className="absolute right-2 text-[#9496a2] hover:text-[#282c3f] p-1"
+                  className="absolute right-2 text-[#696b79] hover:text-[#282c3f] p-1"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -254,7 +255,7 @@ export const Navbar: React.FC = () => {
               <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-[#eaeaec] shadow-xl z-50 overflow-hidden">
                 {suggestions.terms.length > 0 && (
                   <>
-                    <div className="p-2.5 text-[10px] font-extrabold uppercase text-[#9496a2] tracking-wider border-b border-[#f5f5f6]">
+                    <div className="p-2.5 text-[10px] font-extrabold uppercase text-[#696b79] tracking-wider border-b border-[#f5f5f6]">
                       Search for
                     </div>
                     <ul className="divide-y divide-[#f5f5f6]">
@@ -262,10 +263,10 @@ export const Navbar: React.FC = () => {
                         <li key={term}>
                           <button
                             onClick={() => commitSearch(term)}
-                            className="w-full text-left px-4 py-2.5 text-xs text-[#282c3f] hover:bg-[#f5f5f6] hover:text-[#ff3f6c] flex items-center justify-between transition-colors font-medium"
+                            className="w-full text-left px-4 py-2.5 text-xs text-[#282c3f] hover:bg-[#f5f5f6] hover:text-[#d81b55] flex items-center justify-between transition-colors font-medium"
                           >
                             <span>{term}</span>
-                            <ChevronRight className="w-3.5 h-3.5 text-[#9496a2]" aria-hidden="true" />
+                            <ChevronRight className="w-3.5 h-3.5 text-[#696b79]" aria-hidden="true" />
                           </button>
                         </li>
                       ))}
@@ -274,7 +275,7 @@ export const Navbar: React.FC = () => {
                 )}
                 {suggestions.products.length > 0 && (
                   <>
-                    <div className="p-2.5 text-[10px] font-extrabold uppercase text-[#9496a2] tracking-wider border-y border-[#f5f5f6]">
+                    <div className="p-2.5 text-[10px] font-extrabold uppercase text-[#696b79] tracking-wider border-y border-[#f5f5f6]">
                       Products
                     </div>
                     <ul className="divide-y divide-[#f5f5f6]">
@@ -321,7 +322,7 @@ export const Navbar: React.FC = () => {
                 onClick={() => (user ? setShowProfileMenu(open => !open) : dispatch(setIsAuthOpen(true)))}
                 aria-haspopup={user ? 'menu' : undefined}
                 aria-expanded={user ? showProfileMenu : undefined}
-                className="flex flex-col items-center justify-center group cursor-pointer text-[#282c3f] hover:text-[#ff3f6c] transition-colors"
+                className="flex flex-col items-center justify-center group cursor-pointer text-[#282c3f] hover:text-[#d81b55] transition-colors"
               >
                 <UserIcon className="w-5 h-5 stroke-[1.8]" aria-hidden="true" />
                 <span className="text-[10px] font-bold uppercase tracking-tight mt-1">
@@ -338,7 +339,7 @@ export const Navbar: React.FC = () => {
                     <p className="font-extrabold text-sm text-[#282c3f]">{user.name}</p>
                     <p className="text-xs text-[#696b79] font-medium truncate">{user.email}</p>
                     {isSeller && (
-                      <p className="text-[10px] text-[#ff905a] font-extrabold mt-1 uppercase tracking-wider">
+                      <p className="text-[10px] text-[#c2410c] font-extrabold mt-1 uppercase tracking-wider">
                         Seller Account
                       </p>
                     )}
@@ -351,7 +352,7 @@ export const Navbar: React.FC = () => {
                       onClick={() => setShowProfileMenu(false)}
                       className="w-full text-left px-3 py-2 hover:bg-[#f5f5f6] flex items-center gap-2.5 transition-colors"
                     >
-                      <Package className="w-4 h-4 text-[#ff3f6c]" aria-hidden="true" />
+                      <Package className="w-4 h-4 text-[#d81b55]" aria-hidden="true" />
                       <span>My Orders</span>
                     </Link>
 
@@ -372,7 +373,7 @@ export const Navbar: React.FC = () => {
                     <button
                       role="menuitem"
                       onClick={handleLogout}
-                      className="w-full text-left px-3 py-2 hover:bg-rose-50 text-[#ff3f6c] font-bold flex items-center gap-2.5 transition-colors text-xs"
+                      className="w-full text-left px-3 py-2 hover:bg-rose-50 text-[#d81b55] font-bold flex items-center gap-2.5 transition-colors text-xs"
                     >
                       <LogOut className="w-4 h-4" aria-hidden="true" />
                       <span>Logout</span>
@@ -386,12 +387,12 @@ export const Navbar: React.FC = () => {
             <button
               onClick={() => requireAuth(() => navigate('/wishlist'))}
               aria-label={`Wishlist, ${wishlistCount} items`}
-              className="flex flex-col items-center justify-center relative group cursor-pointer text-[#282c3f] hover:text-[#ff3f6c] transition-colors"
+              className="flex flex-col items-center justify-center relative group cursor-pointer text-[#282c3f] hover:text-[#d81b55] transition-colors"
             >
               <Heart className="w-5 h-5 stroke-[1.8]" aria-hidden="true" />
               <span className="text-[10px] font-bold uppercase tracking-tight mt-1">Wishlist</span>
               {wishlistCount > 0 && (
-                <span className="absolute -top-1.5 -right-2 bg-[#ff3f6c] text-white text-[10px] font-extrabold w-4 h-4 rounded-full flex items-center justify-center">
+                <span className="absolute -top-1.5 -right-2 bg-[#d81b55] text-white text-[10px] font-extrabold w-4 h-4 rounded-full flex items-center justify-center">
                   {wishlistCount}
                 </span>
               )}
@@ -401,12 +402,12 @@ export const Navbar: React.FC = () => {
             <button
               onClick={() => requireAuth(() => dispatch(setIsCartOpen(true)))}
               aria-label={`Shopping bag, ${cartCount} items`}
-              className="flex flex-col items-center justify-center relative group cursor-pointer text-[#282c3f] hover:text-[#ff3f6c] transition-colors"
+              className="flex flex-col items-center justify-center relative group cursor-pointer text-[#282c3f] hover:text-[#d81b55] transition-colors"
             >
               <ShoppingBag className="w-5 h-5 stroke-[1.8]" aria-hidden="true" />
               <span className="text-[10px] font-bold uppercase tracking-tight mt-1">Bag</span>
               {cartCount > 0 && (
-                <span className="absolute -top-1.5 -right-2 bg-[#ff3f6c] text-white text-[10px] font-extrabold w-4 h-4 rounded-full flex items-center justify-center">
+                <span className="absolute -top-1.5 -right-2 bg-[#d81b55] text-white text-[10px] font-extrabold w-4 h-4 rounded-full flex items-center justify-center">
                   {cartCount}
                 </span>
               )}

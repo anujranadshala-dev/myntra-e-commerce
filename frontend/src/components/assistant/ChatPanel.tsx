@@ -368,7 +368,7 @@ const ProductStrip: React.FC<{ title?: string; products: ProductCardData[] }> = 
               <p className="text-xs mt-0.5">
                 <span className="font-black text-gray-900">{formatPrice(p.price)}</span>
                 {p.discountPercentage > 0 && (
-                  <span className="text-[10px] font-bold text-rose-600 ml-1">
+                  <span className="text-[10px] font-bold text-rose-700 ml-1">
                     {p.discountPercentage}% off
                   </span>
                 )}
@@ -436,7 +436,7 @@ const AddToBagProposal: React.FC<{ product: ProductCardData; size: string; quant
             </span>
             <button
               onClick={() => dispatch(setIsCartOpen(true))}
-              className="text-xs font-bold text-rose-600 hover:underline cursor-pointer"
+              className="text-xs font-bold text-rose-700 hover:underline cursor-pointer"
             >
               View bag
             </button>
@@ -456,7 +456,7 @@ const AddToBagProposal: React.FC<{ product: ProductCardData; size: string; quant
           </button>
         )}
         {state === 'error' && (
-          <p role="alert" className="text-[11px] font-bold text-rose-600 mt-1">
+          <p role="alert" className="text-[11px] font-bold text-rose-700 mt-1">
             {error}
           </p>
         )}

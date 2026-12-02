@@ -88,7 +88,7 @@ export function usePaymentFlow() {
           name: 'Myntra Clone',
           description: `Order ${order.orderNumber}`,
           prefill: { name: user?.name, email: user?.email, contact: order.shippingAddress.mobile },
-          theme: { color: '#ff3f6c' },
+          theme: { color: '#d81b55' },
           handler: response => void verify(order.id, response).then(resolve),
           modal: { ondismiss: () => resolve({ status: 'dismissed' }) },
         });

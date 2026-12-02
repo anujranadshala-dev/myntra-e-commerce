@@ -2,7 +2,7 @@
 
 @layer base {
   :root {
-    --myntra-pink: #ff3f6c;
+    --myntra-pink: #d81b55;
     --ink: #282c3f;
     --soft-bg: #f5f5f6;
     --border: #eaeaec;
@@ -26,15 +26,15 @@
 }
 
 .bg-editorial-pink {
-  background-color: #ff3f6c;
+  background-color: #d81b55;
 }
 
 .text-editorial-pink {
-  color: #ff3f6c;
+  color: #d81b55;
 }
 
 .border-editorial-pink {
-  border-color: #ff3f6c;
+  border-color: #d81b55;
 }
 
 .bg-ink {

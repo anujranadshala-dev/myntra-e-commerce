@@ -261,7 +261,7 @@ export const AdminDashboard: React.FC = () => {
                     <button
                       onClick={() => handleDeleteProduct(prod.id)}
                       aria-label={`Delete ${prod.title}`}
-                      className="p-1.5 text-rose-600 hover:bg-rose-50 rounded"
+                      className="p-1.5 text-rose-700 hover:bg-rose-50 rounded"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -283,7 +283,7 @@ export const AdminDashboard: React.FC = () => {
               {orderError && (
                 <p
                   role="alert"
-                  className="font-bold text-rose-600 bg-rose-50 p-2.5 rounded-lg border border-rose-200 text-xs"
+                  className="font-bold text-rose-700 bg-rose-50 p-2.5 rounded-lg border border-rose-200 text-xs"
                 >
                   {orderError}
                 </p>
@@ -306,7 +306,7 @@ export const AdminDashboard: React.FC = () => {
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="font-bold text-rose-600">
+                      <span className="font-bold text-rose-700">
                         Total: {formatPrice(ord.pricing.totalAmount)}
                       </span>
                       <select
@@ -444,7 +444,7 @@ export const AdminDashboard: React.FC = () => {
             {formError && (
               <p
                 role="alert"
-                className="font-bold text-rose-600 bg-rose-50 p-2.5 rounded-lg border border-rose-200"
+                className="font-bold text-rose-700 bg-rose-50 p-2.5 rounded-lg border border-rose-200"
               >
                 {formError}
               </p>
