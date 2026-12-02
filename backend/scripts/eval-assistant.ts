@@ -192,35 +192,58 @@ async function main() {
   await Promise.all([detectSearchEngine(), detectVectorBackend()]);
   const shopper = await User.findOne({ email: 'john@example.com' }).select('_id').lean();
 
-  const rows: Record<string, string>[] = [];
-  let passed = 0;
-  for (const c of CASES) {
+  const userId = shopper?._id.toString();
+
+  /** Runs one case (plus its history turn, if any) against the real model. */
+  async function runCase(c: Case) {
     let sessionId: string | undefined;
+    let errorCode = '';
     if (c.history) {
-      setChatModelForTests(real);
+      setChatModelForTests(real!);
       await runChat({
         message: c.history,
-        ctx: { userId: c.signedIn ? shopper?._id.toString() : undefined },
+        ctx: { userId: c.signedIn ? userId : undefined },
         emit: e => {
           if (e.type === 'session') sessionId = e.sessionId;
+          if (e.type === 'error') errorCode = e.code;
         },
       });
     }
-    const recorder = new Recorder(real);
+    const recorder = new Recorder(real!);
     setChatModelForTests(recorder);
     let text = '';
     let error = '';
     await runChat({
       sessionId,
       message: c.message,
-      ctx: { userId: c.signedIn ? shopper?._id.toString() : undefined },
+      ctx: { userId: c.signedIn ? userId : undefined },
       emit: (e: AssistantEvent) => {
         if (e.type === 'text') text += e.delta;
-        if (e.type === 'error') error = e.message;
+        if (e.type === 'error') {
+          error = e.message;
+          errorCode = e.code;
+        }
       },
     }).catch(err => (error = String(err)));
+    return { text, error, errorCode, first: recorder.calls[0] };
+  }
 
-    const first = recorder.calls[0];
+  // Google overload or quota exhaustion is not a wrong answer: retry once, then report it separately.
+  const OUTAGE = new Set(['MODEL_BUSY', 'RATE_LIMITED']);
+  const rows: Record<string, string>[] = [];
+  let passed = 0;
+  let unavailable = 0;
+  for (const c of CASES) {
+    let run = await runCase(c);
+    if (OUTAGE.has(run.errorCode)) {
+      console.log(`  ${c.name}: Gemini unavailable (${run.errorCode}), retrying in 30s`);
+      await new Promise(r => setTimeout(r, 30_000));
+      run = await runCase(c);
+    }
+    const { text, error, first } = run;
+    const outage = OUTAGE.has(run.errorCode);
+    if (outage) unavailable++;
+
     // For "no tool" cases, a LOGIN_REQUIRED round trip that ends in a login prompt is also acceptable.
     const toolOk =
       c.tool === null
@@ -232,7 +255,7 @@ async function main() {
     if (ok) passed++;
     rows.push({
       case: c.name,
-      result: ok ? 'PASS' : 'FAIL',
+      result: ok ? 'PASS' : outage ? 'UNAVAILABLE' : 'FAIL',
       tool: first ? `${first.name}(${JSON.stringify(first.args).slice(0, 70)})` : '–',
       reply: (error || text).replace(/\s+/g, ' ').slice(0, 80),
     });
@@ -240,11 +263,20 @@ async function main() {
   }
 
   console.table(rows);
-  const rate = passed / CASES.length;
+  // Score only the cases the model actually answered: an outage says nothing about answer quality.
+  const answered = CASES.length - unavailable;
+  const rate = answered ? passed / answered : 0;
   console.log(
-    `\n${passed}/${CASES.length} passed (${Math.round(rate * 100)}%) · model ${real.name} · threshold ${PASS_THRESHOLD * 100}%`,
+    `\n${passed}/${answered} answered cases passed (${Math.round(rate * 100)}%) · ${unavailable} unavailable · model ${real.name} · threshold ${PASS_THRESHOLD * 100}%`,
   );
-  if (rate < PASS_THRESHOLD) process.exitCode = 1;
+  if (unavailable > CASES.length / 4) {
+    console.error(
+      `Inconclusive: Gemini was unavailable for ${unavailable}/${CASES.length} cases (overloaded or out of free quota). Re-run later.`,
+    );
+    process.exitCode = 1;
+  } else if (rate < PASS_THRESHOLD) {
+    process.exitCode = 1;
+  }
 }
 
 main()

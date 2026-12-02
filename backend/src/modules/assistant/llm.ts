@@ -74,6 +74,23 @@ export function retryDelayMs(err: unknown): number {
 
 const isRateLimit = (err: unknown) => (err as { status?: number })?.status === 429;
 
+/** Google-side overload or outage ("This model is currently experiencing high demand") or a timed-out call. */
+const isTransient = (err: unknown) => {
+  const status = (err as { status?: number })?.status;
+  if (status && [500, 502, 503, 504].includes(status)) return true;
+  const name = (err as Error)?.name;
+  return name === 'TimeoutError' || /timed? ?out/i.test(String((err as Error)?.message ?? ''));
+};
+/** How long an overloaded model is skipped. Spikes are short, so this is seconds, not hours. */
+export const BUSY_COOLDOWN_MS = 30_000;
+
+export class ModelBusyError extends Error {
+  constructor() {
+    super('All configured Gemini models are overloaded');
+    this.name = 'ModelBusyError';
+  }
+}
+
 export class QuotaExhaustedError extends Error {
   constructor(readonly retryAfterMs: number) {
     super('All configured Gemini models are rate-limited');
@@ -84,8 +101,9 @@ export class QuotaExhaustedError extends Error {
 /**
  * Gemini adapter with model fallback. GEMINI_CHAT_MODEL may list several models
  * ("best,cheaper,cheapest"). Free-tier quotas are per model, so on a 429 the next model is tried, and the
- * exhausted one is skipped (process-wide) until Google's retryDelay passes. Fallback only happens before
- * any output was streamed, so a reply never mixes two models.
+ * exhausted one is skipped (process-wide) until Google's retryDelay passes. Overload (5xx) and timeouts also
+ * move on to the next model, with a short cooldown. Fallback only happens before any output was streamed,
+ * so a reply never mixes two models.
  */
 export class GeminiChatModel implements ChatModel {
   readonly name: string;
@@ -98,7 +116,16 @@ export class GeminiChatModel implements ChatModel {
       .map(m => m.trim())
       .filter(Boolean),
   ) {
-    this.client = new GoogleGenAI({ apiKey });
+    this.client = new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        // Never wait minutes on one model: give up and let the fallback chain try the next.
+        timeout: 60_000,
+        // The SDK would retry 5 times with up to 60s backoff, including 429s (wasting quota). One quick retry
+        // for a momentary 5xx; anything more is handled by switching models.
+        retryOptions: { attempts: 2, initialDelay: 1, maxDelay: 2, httpStatusCodes: [500, 502, 503, 504] },
+      },
+    });
     this.name = `gemini:${this.models.join('|')}`;
   }
 
@@ -112,7 +139,9 @@ export class GeminiChatModel implements ChatModel {
     const candidates = this.available();
     if (candidates.length === 0) {
       const soonest = Math.min(...this.models.map(m => GeminiChatModel.cooldownUntil.get(m) ?? 0));
-      throw new QuotaExhaustedError(Math.max(0, soonest - Date.now()));
+      const waitMs = Math.max(0, soonest - Date.now());
+      // A short wait means the models are only overloaded, not out of daily quota.
+      throw waitMs <= BUSY_COOLDOWN_MS ? new ModelBusyError() : new QuotaExhaustedError(waitMs);
     }
 
     let lastError: unknown;
@@ -125,19 +154,22 @@ export class GeminiChatModel implements ChatModel {
         }
         return;
       } catch (err) {
-        if (!isRateLimit(err) || emitted) throw err;
-        GeminiChatModel.cooldownUntil.set(model, Date.now() + retryDelayMs(err));
+        if (emitted || input.signal?.aborted || !(isRateLimit(err) || isTransient(err))) throw err;
+        const cooldown = isRateLimit(err) ? retryDelayMs(err) : BUSY_COOLDOWN_MS;
+        GeminiChatModel.cooldownUntil.set(model, Date.now() + cooldown);
         logger.warn(
-          { model, retryInMs: retryDelayMs(err) },
-          'Gemini model rate-limited, trying the next one',
+          { model, status: (err as { status?: number }).status, retryInMs: cooldown },
+          isRateLimit(err)
+            ? 'Gemini model rate-limited, trying the next one'
+            : 'Gemini model busy, trying the next one',
         );
         lastError = err;
       }
     }
     const soonest = Math.min(...this.models.map(m => GeminiChatModel.cooldownUntil.get(m) ?? 0));
-    throw lastError && isRateLimit(lastError)
-      ? new QuotaExhaustedError(Math.max(0, soonest - Date.now()))
-      : lastError;
+    if (isRateLimit(lastError)) throw new QuotaExhaustedError(Math.max(0, soonest - Date.now()));
+    if (isTransient(lastError)) throw new ModelBusyError();
+    throw lastError;
   }
 
   protected async *streamWith(
