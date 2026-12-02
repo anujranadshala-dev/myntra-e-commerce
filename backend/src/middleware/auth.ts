@@ -15,6 +15,15 @@ export const requireAuth: RequestHandler = (req, _res, next) => {
   next();
 };
 
+/**
+ * Like requireAuth, but a missing token is fine (guest). An invalid or expired token is still rejected,
+ * so the client knows to refresh it instead of silently becoming a guest.
+ */
+export const optionalAuth: RequestHandler = (req, res, next) => {
+  if (!req.headers.authorization) return next();
+  return requireAuth(req, res, next);
+};
+
 /** Role-based access control. Use after requireAuth: `router.post('/', requireAuth, requireRole('seller', 'admin'), ...)` */
 export const requireRole =
   (...roles: Role[]): RequestHandler =>

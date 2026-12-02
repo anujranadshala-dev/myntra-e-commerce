@@ -8,6 +8,7 @@ import { addressRouter } from './modules/users/address.routes.js';
 import { adminOrderRouter, orderRouter } from './modules/orders/order.routes.js';
 import { mockGatewayRouter } from './modules/payments/payment.routes.js';
 import { analyticsRouter } from './modules/analytics/analytics.routes.js';
+import { assistantRouter } from './modules/assistant/assistant.routes.js';
 // OpenAPI registration side effects
 import './modules/auth/auth.schema.js';
 import './modules/products/product.schema.js';
@@ -31,3 +32,4 @@ apiRouter.use('/users/me/addresses', addressRouter);
 apiRouter.use('/orders', orderRouter);
 apiRouter.use('/admin/orders', adminOrderRouter);
 apiRouter.use('/payments/mock', mockGatewayRouter);
+apiRouter.use('/assistant', assistantRouter);

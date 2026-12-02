@@ -14,49 +14,77 @@ npm run dev        # terminal 2: API with hot reload on http://localhost:5000
 
 Demo accounts (after `npm run seed`): `john@example.com / password123` (shopper) · `seller@example.com / seller1234` (seller) · `john@admin.com / admin1234` (admin)
 
-| Script                               |                                                             |
-| ------------------------------------ | ----------------------------------------------------------- |
-| `npm run dev`                        | Watch mode (tsx)                                            |
-| `npm run build` / `npm start`        | Compile to `dist/` / run compiled JS                        |
-| `npm test`                           | Vitest + Supertest against an in-memory MongoDB replica set |
-| `npm run lint` / `npm run typecheck` | ESLint / `tsc --noEmit`                                     |
-| `npm run db:dev`                     | Local MongoDB without installing anything                   |
-| `npm run seed`                       | Demo users + deterministic product catalogue                |
-| `npm run db:explain`                 | Index proof: executionStats with vs without indexes         |
-| `npm run search:sync`                | Create/update the Atlas Search index (Atlas clusters only)  |
+| Script                               |                                                              |
+| ------------------------------------ | ------------------------------------------------------------ |
+| `npm run dev`                        | Watch mode (tsx)                                             |
+| `npm run build` / `npm start`        | Compile to `dist/` / run compiled JS                         |
+| `npm test`                           | Vitest + Supertest against an in-memory MongoDB replica set  |
+| `npm run lint` / `npm run typecheck` | ESLint / `tsc --noEmit`                                      |
+| `npm run db:dev`                     | Local MongoDB without installing anything                    |
+| `npm run seed`                       | Demo users + deterministic product catalogue                 |
+| `npm run db:explain`                 | Index proof: executionStats with vs without indexes          |
+| `npm run search:sync`                | Create/update the Atlas Search + vector indexes (Atlas only) |
+| `npm run embed`                      | Gemini embeddings for products (incremental, popular first)  |
+| `npm run eval:assistant`             | Assistant evals against the real model (pass-rate gate)      |
 
 `npm run seed` also creates 60 extra shoppers and ~700 orders over 90 days (weekend peaks, realistic order
 lifecycles), so the analytics dashboards have data. Adjust with `SEED_PRODUCTS` / `SEED_ORDERS`.
 
 ## Endpoints (v1)
 
-| Method              | Path                                        | Auth                       | Purpose                                                   |
-| ------------------- | ------------------------------------------- | -------------------------- | --------------------------------------------------------- |
-| POST                | `/auth/register`                            | –                          | Create account (role `user` or `seller`; never `admin`)   |
-| POST                | `/auth/login`                               | –                          | Email + password → access token + refresh cookie          |
-| POST                | `/auth/refresh`                             | cookie                     | Rotate refresh token, new access token                    |
-| POST                | `/auth/logout`                              | cookie                     | Revoke session, clear cookie                              |
-| GET                 | `/auth/me`                                  | bearer                     | Current user                                              |
-| GET                 | `/products`                                 | –                          | Search · filter · sort · paginate · brand facets          |
-| GET                 | `/products/suggest?q=`                      | –                          | Search-as-you-type                                        |
-| GET                 | `/products/:idOrSlug`                       | –                          | Product detail                                            |
-| GET                 | `/products/mine`                            | seller/admin               | Seller dashboard list                                     |
-| POST/PATCH/DELETE   | `/products[/:id]`                           | seller (owner) / admin     | Manage products (delete is a soft delete)                 |
-| GET/DELETE          | `/cart`                                     | bearer                     | Cart with live prices + server-computed summary           |
-| POST/PATCH/DELETE   | `/cart/items[/:itemId]`                     | bearer                     | Add (merges same size) · change qty · remove              |
-| POST/DELETE         | `/cart/coupon`                              | bearer                     | Apply / remove coupon (`GET /coupons` lists them)         |
-| GET/PUT/DELETE      | `/wishlist[/:productId]`                    | bearer                     | Idempotent add/remove (`$addToSet` / `$pull`)             |
-| GET/POST/PUT/DELETE | `/users/me/addresses[/:id]`                 | bearer                     | Saved addresses (exactly one default)                     |
-| POST                | `/orders`                                   | bearer + `Idempotency-Key` | Checkout: COD or RAZORPAY                                 |
-| GET                 | `/orders[/:id]`                             | bearer (owner/admin)       | Order history / detail (+ payment instructions if unpaid) |
-| POST                | `/orders/:id/verify-payment`                | bearer                     | Verify the gateway signature → PLACED + PAID              |
-| POST                | `/orders/:id/cancel`                        | bearer (owner/admin)       | Cancel until shipped. Releases stock, flags refunds       |
-| GET, PATCH          | `/admin/orders`, `/admin/orders/:id/status` | admin                      | All orders · state-machine status updates                 |
-| POST                | `/payments/razorpay/webhook`                | HMAC signature             | `payment.captured` / `order.paid` / `payment.failed`      |
-| POST                | `/payments/mock/pay`                        | bearer (dev only)          | Simulated gateway when no Razorpay keys are set           |
-| GET                 | `/products/trending?days=&limit=`           | –                          | Best sellers by units in the last N days                  |
-| GET                 | `/admin/analytics/overview?days=`           | admin                      | Store KPIs, daily GMV, status/payment mix, top products   |
-| GET                 | `/seller/analytics/overview?days=`          | seller/admin               | The same, computed from the seller's own line items       |
+| Method              | Path                                           | Auth                       | Purpose                                                   |
+| ------------------- | ---------------------------------------------- | -------------------------- | --------------------------------------------------------- |
+| POST                | `/auth/register`                               | –                          | Create account (role `user` or `seller`; never `admin`)   |
+| POST                | `/auth/login`                                  | –                          | Email + password → access token + refresh cookie          |
+| POST                | `/auth/refresh`                                | cookie                     | Rotate refresh token, new access token                    |
+| POST                | `/auth/logout`                                 | cookie                     | Revoke session, clear cookie                              |
+| GET                 | `/auth/me`                                     | bearer                     | Current user                                              |
+| GET                 | `/products`                                    | –                          | Search · filter · sort · paginate · brand facets          |
+| GET                 | `/products/suggest?q=`                         | –                          | Search-as-you-type                                        |
+| GET                 | `/products/:idOrSlug`                          | –                          | Product detail                                            |
+| GET                 | `/products/mine`                               | seller/admin               | Seller dashboard list                                     |
+| POST/PATCH/DELETE   | `/products[/:id]`                              | seller (owner) / admin     | Manage products (delete is a soft delete)                 |
+| GET/DELETE          | `/cart`                                        | bearer                     | Cart with live prices + server-computed summary           |
+| POST/PATCH/DELETE   | `/cart/items[/:itemId]`                        | bearer                     | Add (merges same size) · change qty · remove              |
+| POST/DELETE         | `/cart/coupon`                                 | bearer                     | Apply / remove coupon (`GET /coupons` lists them)         |
+| GET/PUT/DELETE      | `/wishlist[/:productId]`                       | bearer                     | Idempotent add/remove (`$addToSet` / `$pull`)             |
+| GET/POST/PUT/DELETE | `/users/me/addresses[/:id]`                    | bearer                     | Saved addresses (exactly one default)                     |
+| POST                | `/orders`                                      | bearer + `Idempotency-Key` | Checkout: COD or RAZORPAY                                 |
+| GET                 | `/orders[/:id]`                                | bearer (owner/admin)       | Order history / detail (+ payment instructions if unpaid) |
+| POST                | `/orders/:id/verify-payment`                   | bearer                     | Verify the gateway signature → PLACED + PAID              |
+| POST                | `/orders/:id/cancel`                           | bearer (owner/admin)       | Cancel until shipped. Releases stock, flags refunds       |
+| GET, PATCH          | `/admin/orders`, `/admin/orders/:id/status`    | admin                      | All orders · state-machine status updates                 |
+| POST                | `/payments/razorpay/webhook`                   | HMAC signature             | `payment.captured` / `order.paid` / `payment.failed`      |
+| POST                | `/payments/mock/pay`                           | bearer (dev only)          | Simulated gateway when no Razorpay keys are set           |
+| GET                 | `/products/trending?days=&limit=`              | –                          | Best sellers by units in the last N days                  |
+| GET                 | `/admin/analytics/overview?days=`              | admin                      | Store KPIs, daily GMV, status/payment mix, top products   |
+| GET                 | `/seller/analytics/overview?days=`             | seller/admin               | The same, computed from the seller's own line items       |
+| POST                | `/assistant/chat`                              | optional bearer            | AI assistant, streamed as Server-Sent Events              |
+| GET                 | `/assistant/sessions/:id`, `/assistant/status` | owner / –                  | Conversation transcript · configuration status            |
+
+## AI shopping assistant ("Myra", Gemini)
+
+```
+POST /assistant/chat ──▶ agent loop (max 4 rounds) ──▶ ChatModel interface ── GeminiChatModel | ScriptedModel (tests)
+        ▲ SSE: session · text · tool · ui · done · error        │
+        │                                                     tools (Zod-validated args)
+        └──────── product cards / add-to-cart proposals ◀──── search_products → hybrid retrieval
+                                                              get_product_details · get_trending_products
+                                                              get_my_orders (session user only) · get_store_info
+                                                              prepare_add_to_cart (proposal, shopper confirms)
+```
+
+**Why it's built this way**
+
+- **Grounded, not generative, facts.** Every product, price, order and policy the assistant mentions comes from a tool result. The system prompt forbids inventing them, and the UI renders products from structured `ui` events rather than parsing model text.
+- **Hybrid retrieval (RAG).** `search_products` fuses **vector search** (Gemini `gemini-embedding-2`, 768 dims, asymmetric `task: search result | query:` / `title: … | text:` prefixes) with **keyword search** (Atlas Search or the text index) using **Reciprocal Rank Fusion**. Vectors catch intent ("something for a beach wedding"), keywords catch exact brands. The vector backend is Atlas `$vectorSearch` with pre-filters when the `products_vector` index exists, otherwise an in-memory cosine scan. With no embeddings at all it degrades to keyword search.
+- **Tools are the security boundary.** Arguments are validated with the same Zod schema that generates the JSON Schema the model sees. Identity (`userId`) comes from the JWT, never from model arguments. No tool mutates state: add-to-cart is a proposal the shopper confirms (human in the loop). Product descriptions are passed as data, and the prompt says to ignore instructions inside them (prompt-injection hygiene).
+- **Bounded cost and latency.** At most 4 tool rounds per message, 24 messages of history (windowed so a tool result is never orphaned from its call), 500-character input limit, 20 messages per 5 minutes per IP, `maxOutputTokens`, and token usage logged per turn. Closing the tab aborts the upstream model call.
+- **Streaming.** The response is SSE over POST. `Cache-Control: no-transform` keeps the compression middleware from buffering the stream (verified: events arrive as the model produces them).
+- **Provider-agnostic.** `ChatModel` is a small interface. The Gemini adapter replays the model's raw parts verbatim, because Gemini 3 requires its _thought signatures_ back on function-call turns. Model IDs are configuration (`GEMINI_CHAT_MODEL`, `GEMINI_EMBEDDING_MODEL`), not code.
+- **Tested two ways.** Unit/integration tests (no network) use a scripted model and a deterministic fake embedder to test the loop, the SSE protocol, session ownership, loop caps, failure handling and retrieval. `npm run eval:assistant` runs 16 real prompts against Gemini and checks tool choice, arguments and refusals (off-topic, prompt extraction, UPI PIN), failing below an 80% pass rate.
+
+**Setup:** put `GEMINI_API_KEY` in `.env` (from https://aistudio.google.com/apikey), then `npm run embed` and restart the API. Without a key the endpoint returns 503 and the rest of the app is unaffected.
 
 ## Search: Atlas Search with automatic fallback
 

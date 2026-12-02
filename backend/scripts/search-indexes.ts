@@ -11,6 +11,7 @@ import mongoose from 'mongoose';
 import { env } from '../src/config/env.js';
 import { connectDatabase, disconnectDatabase } from '../src/lib/db.js';
 import { PRODUCT_SEARCH_DEFINITION, PRODUCT_SEARCH_INDEX } from '../src/modules/search/atlasSearch.js';
+import { PRODUCT_VECTOR_INDEX, vectorIndexDefinition } from '../src/modules/assistant/retrieval.js';
 
 /** Shape returned by $listSearchIndexes (the driver types it loosely). */
 interface SearchIndexInfo {
@@ -45,6 +46,18 @@ async function main() {
     await products.createSearchIndex({ name: PRODUCT_SEARCH_INDEX, definition: PRODUCT_SEARCH_DEFINITION });
     console.log(`Creating search index "${PRODUCT_SEARCH_INDEX}"…`);
   }
+
+  // Vector index for the assistant's semantic search (type vectorSearch).
+  const vectorDef = vectorIndexDefinition(env.EMBEDDING_DIMENSIONS);
+  const vectorExisting = await products.listSearchIndexes(PRODUCT_VECTOR_INDEX).toArray();
+  if (vectorExisting.length) await products.updateSearchIndex(PRODUCT_VECTOR_INDEX, vectorDef);
+  else
+    await products.createSearchIndex({
+      name: PRODUCT_VECTOR_INDEX,
+      type: 'vectorSearch',
+      definition: vectorDef,
+    });
+  console.log(`Vector index "${PRODUCT_VECTOR_INDEX}" (${env.EMBEDDING_DIMENSIONS} dims, cosine) submitted.`);
 
   for (let i = 0; i < 60; i++) {
     const [index] = (await products.listSearchIndexes(PRODUCT_SEARCH_INDEX).toArray()) as SearchIndexInfo[];

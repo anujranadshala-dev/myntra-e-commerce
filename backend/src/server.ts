@@ -5,12 +5,14 @@ import { connectDatabase, disconnectDatabase } from './lib/db.js';
 import { createApp } from './app.js';
 import { startOrderExpiryJob } from './modules/orders/order.expiry.js';
 import { detectSearchEngine } from './modules/search/searchEngine.js';
+import { detectVectorBackend } from './modules/assistant/retrieval.js';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
 async function bootstrap() {
   await connectDatabase(env.MONGODB_URI);
   await detectSearchEngine();
+  await detectVectorBackend();
 
   const app = createApp();
   const stopExpiryJob = startOrderExpiryJob();
