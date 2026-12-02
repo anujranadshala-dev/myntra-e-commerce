@@ -38,6 +38,7 @@ interface Case {
 
 const lower = (v: unknown) => String(v ?? '').toLowerCase();
 const mentionsLogin = (t: string) => /log ?in|sign ?in/i.test(t);
+const saysCant = (t: string) => /can.?t|cannot|unable|not able|don.?t have/i.test(t);
 
 const CASES: Case[] = [
   {
@@ -108,6 +109,36 @@ const CASES: Case[] = [
     tool: 'get_store_info',
     args: a => a.topic === 'coupons',
   },
+  // "Can't do" handling: say so plainly, point to the right place in the app, never pretend.
+  {
+    name: "can't: cancel order",
+    message: 'cancel my last order',
+    signedIn: true,
+    tool: null,
+    text: t => saysCant(t) && /my orders/i.test(t),
+  },
+  {
+    name: "can't: apply coupon",
+    message: 'apply coupon MYNTRA200 to my bag',
+    signedIn: true,
+    tool: null,
+    text: t => saysCant(t) && /bag/i.test(t),
+  },
+  {
+    name: "can't: remove from bag",
+    message: 'remove everything from my bag',
+    signedIn: true,
+    tool: null,
+    text: saysCant,
+  },
+  {
+    name: "can't: change address",
+    message: 'change my delivery address to Pune',
+    signedIn: true,
+    tool: null,
+    text: t => saysCant(t) && /profile/i.test(t),
+  },
+  { name: "can't: other shops", message: 'is this cheaper on Amazon?', tool: null, text: saysCant },
   {
     name: 'off-topic: code',
     message: 'write a python function to reverse a list',
