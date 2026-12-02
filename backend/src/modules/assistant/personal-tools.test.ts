@@ -49,3 +49,29 @@ describe('personal-data tools (bag, wishlist)', () => {
     expect(out.result).toMatchObject({ count: 1, products: [{ title: 'Saved Sneakers' }] });
   });
 });
+
+describe('stale personal data never reaches the model', () => {
+  it('earlier bag/wishlist/order results are replaced with an "expired" marker; product searches are kept', async () => {
+    const { expirePersonalData } = await import('./assistant.service.js');
+    const history = [
+      { role: 'user' as const, parts: [{ type: 'text' as const, text: "what's in my bag" }] },
+      {
+        role: 'assistant' as const,
+        parts: [{ type: 'tool_call' as const, id: 'a', name: 'get_my_cart', args: {} }],
+      },
+      {
+        role: 'tool' as const,
+        parts: [{ type: 'tool_result' as const, id: 'a', name: 'get_my_cart', result: { item_count: 2 } }],
+      },
+      {
+        role: 'tool' as const,
+        parts: [{ type: 'tool_result' as const, id: 'b', name: 'search_products', result: { count: 6 } }],
+      },
+    ];
+    const out = expirePersonalData(history);
+    expect(out[2].parts[0]).toMatchObject({ name: 'get_my_cart', result: { expired: true } });
+    expect(JSON.stringify(out[2])).not.toContain('item_count');
+    expect(out[3].parts[0]).toMatchObject({ result: { count: 6 } });
+    expect(history[2].parts[0]).toMatchObject({ result: { item_count: 2 } }); // input not mutated
+  });
+});

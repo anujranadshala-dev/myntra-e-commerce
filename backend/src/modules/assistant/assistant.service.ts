@@ -26,6 +26,33 @@ export type AssistantEvent =
 /** Persisted message = model message + UI events, so a reloaded chat can redraw its product cards. */
 type StoredMessage = ChatMessage & { ui?: UiEvent[] };
 
+/** Tools whose results are live personal data: they can change between messages (bag edited, order shipped). */
+export const PERSONAL_TOOLS = new Set(['get_my_cart', 'get_my_wishlist', 'get_my_orders']);
+
+/**
+ * Removes personal-data tool results from EARLIER turns before they reach the model.
+ * Without this, the model happily re-answers "what's in my bag?" from a stale snapshot in the conversation
+ * (seen in production: it repeated a bag that had since been emptied). With the data gone, it has to call
+ * the tool again. Product searches are kept: catalogue results don't go stale within a conversation.
+ */
+export function expirePersonalData(previous: StoredMessage[]): StoredMessage[] {
+  return previous.map(m => {
+    if (m.role !== 'tool' || !m.parts.some(p => p.type === 'tool_result' && PERSONAL_TOOLS.has(p.name)))
+      return m;
+    return {
+      ...m,
+      parts: m.parts.map(p =>
+        p.type === 'tool_result' && PERSONAL_TOOLS.has(p.name)
+          ? {
+              ...p,
+              result: { expired: true, note: `Outdated snapshot. Call ${p.name} again for current data.` },
+            }
+          : p,
+      ),
+    };
+  });
+}
+
 /**
  * Trims history to a budget without splitting a tool call from its result:
  * the window always starts at a plain user message.
@@ -98,7 +125,8 @@ export async function runChat({ sessionId, message, ctx, signal, emit }: ChatInp
 
       for await (const ev of model.stream({
         system,
-        messages: windowHistory([...stored, ...turn]),
+        // Earlier turns lose their personal-data snapshots (see expirePersonalData). The current turn keeps them.
+        messages: windowHistory([...expirePersonalData(stored), ...turn]),
         tools: toolSpecs,
         signal,
       })) {
