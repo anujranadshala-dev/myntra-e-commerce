@@ -3,7 +3,7 @@ import { env } from '../../config/env.js';
 import { logger } from '../../lib/logger.js';
 import { ApiError } from '../../utils/ApiError.js';
 import { User } from '../users/user.model.js';
-import { getChatModel, QuotaExhaustedError, type ChatMessage, type ChatPart } from './llm.js';
+import { getChatModel, ModelBusyError, QuotaExhaustedError, type ChatMessage, type ChatPart } from './llm.js';
 import { buildSystemPrompt } from './prompt.js';
 import { ChatSession } from './session.model.js';
 import { executeTool, toolSpecs, type ToolContext, type UiEvent } from './tools.js';
@@ -189,6 +189,14 @@ export async function runChat({ sessionId, message, ctx, signal, emit }: ChatInp
         type: 'error',
         code: 'RATE_LIMITED',
         message: `Myra has reached today's free AI usage limit. Please try again in about ${hours} hour${hours === 1 ? '' : 's'}. Search and the rest of the store still work.`,
+      });
+    } else if (err instanceof ModelBusyError) {
+      log.warn({ sessionId: session._id }, 'All assistant models are overloaded');
+      emit({
+        type: 'error',
+        code: 'MODEL_BUSY',
+        message:
+          "Myra's AI service is very busy right now. Please try again in a minute. Search and the rest of the store still work.",
       });
     } else {
       log.error({ err, sessionId: session._id }, 'Assistant turn failed');

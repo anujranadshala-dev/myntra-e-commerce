@@ -3,6 +3,10 @@ import { errorResponse, registry, successEnvelope, z } from '../../docs/openapi.
 export const LivenessSchema = z
   .object({
     status: z.literal('ok'),
+    clientIp: z
+      .string()
+      .optional()
+      .openapi({ description: 'Caller IP as resolved through TRUST_PROXY', example: '203.0.113.7' }),
     uptimeSeconds: z.number().openapi({ example: 1234 }),
     timestamp: z.string().openapi({ example: '2026-12-01T10:00:00.000Z' }),
     version: z.string().openapi({ example: '0.1.0' }),

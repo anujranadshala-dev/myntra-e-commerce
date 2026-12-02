@@ -6,9 +6,12 @@ import './health.schema.js'; // registers OpenAPI docs
 
 export const healthRouter = Router();
 
-healthRouter.get('/', (_req, res) => {
+healthRouter.get('/', (req, res) => {
   sendSuccess(res, {
     status: 'ok' as const,
+    // The caller's own IP as the API resolved it. If this shows a proxy's IP, TRUST_PROXY is wrong
+    // and rate limits would be shared by everyone.
+    clientIp: req.ip,
     uptimeSeconds: Math.round(process.uptime()),
     timestamp: new Date().toISOString(),
     version: process.env.npm_package_version ?? '0.1.0',

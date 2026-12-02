@@ -51,6 +51,14 @@ const envSchema = z.object({
     .transform(v => v || undefined),
   /** Unpaid online orders release their reserved stock after this long. */
   PENDING_ORDER_TTL_MINUTES: z.coerce.number().int().min(1).default(15),
+  /**
+   * Production safety switch. Without Razorpay keys the mock gateway is used. In production that's only
+   * allowed when explicitly enabled (demo deployments). Otherwise online payment is refused, not faked.
+   */
+  ALLOW_MOCK_PAYMENTS: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform(v => v === 'true'),
 
   // --- Search ---
   /** auto: use Atlas Search if the products_search index exists, otherwise the native text index. */

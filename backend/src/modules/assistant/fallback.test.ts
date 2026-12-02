@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../../app.js';
 import {
+  BUSY_COOLDOWN_MS,
   GeminiChatModel,
+  ModelBusyError,
   QuotaExhaustedError,
   retryDelayMs,
   setChatModelForTests,
@@ -18,12 +20,16 @@ const rateLimited = (seconds: number) =>
     { status: 429 },
   );
 
+/** Google's 503 "This model is currently experiencing high demand". */
+const overloaded = () =>
+  Object.assign(new Error('{"error":{"code":503,"status":"Service Unavailable"}}'), { status: 503 });
+
 /** GeminiChatModel with the network call replaced by a per-model script. */
 class FakeGemini extends GeminiChatModel {
   calls: string[] = [];
   constructor(
     models: string[],
-    private readonly behaviour: Record<string, 'ok' | number>,
+    private readonly behaviour: Record<string, 'ok' | 'busy' | number>,
   ) {
     super('fake-key', models);
   }
@@ -31,6 +37,7 @@ class FakeGemini extends GeminiChatModel {
     this.calls.push(model);
     const b = this.behaviour[model];
     if (typeof b === 'number') throw rateLimited(b);
+    if (b === 'busy') throw overloaded();
     yield { type: 'text', delta: `hi from ${model}` };
     yield { type: 'done', model };
   }
@@ -69,6 +76,39 @@ describe('Gemini model fallback', () => {
     expect(err).toBeInstanceOf(QuotaExhaustedError);
     expect((err as QuotaExhaustedError).retryAfterMs).toBeGreaterThan(3_500_000);
     expect((err as QuotaExhaustedError).retryAfterMs).toBeLessThanOrEqual(3_600_000);
+  });
+
+  it('falls back to the next model when one is overloaded (503), with only a short cooldown', async () => {
+    const m = new FakeGemini(['big', 'lite'], { big: 'busy', lite: 'ok' });
+    const before = Date.now();
+    expect((await drain(m)).at(-1)).toMatchObject({ type: 'done', model: 'lite' });
+    const until = GeminiChatModel.cooldownUntil.get('big') ?? 0;
+    expect(until).toBeGreaterThanOrEqual(before + BUSY_COOLDOWN_MS);
+    expect(until).toBeLessThanOrEqual(Date.now() + BUSY_COOLDOWN_MS);
+  });
+
+  it('throws ModelBusyError (not a quota error) when every model is overloaded', async () => {
+    const m = new FakeGemini(['a', 'b'], { a: 'busy', b: 'busy' });
+    expect(await drain(m).catch(e => e)).toBeInstanceOf(ModelBusyError);
+    expect(m.calls).toEqual(['a', 'b']);
+    // Both are cooling down for seconds: still "busy", not "come back in hours", and no wasted calls.
+    expect(await drain(m).catch(e => e)).toBeInstanceOf(ModelBusyError);
+    expect(m.calls).toEqual(['a', 'b']);
+  });
+
+  it('the chat endpoint turns an overload into a clear MODEL_BUSY event', async () => {
+    setChatModelForTests(new FakeGemini(['a'], { a: 'busy' }));
+    const res = await request(createApp())
+      .post('/api/v1/assistant/chat')
+      .send({ message: 'hi' })
+      .buffer(true)
+      .parse((r, cb) => {
+        let d = '';
+        r.on('data', c => (d += c));
+        r.on('end', () => cb(null, d));
+      });
+    expect(res.body as string).toContain('"code":"MODEL_BUSY"');
+    expect(res.body as string).toMatch(/try again in a minute/);
   });
 
   it('the chat endpoint turns quota exhaustion into a clear RATE_LIMITED event', async () => {

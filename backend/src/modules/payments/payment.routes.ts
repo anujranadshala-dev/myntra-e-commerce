@@ -1,5 +1,5 @@
 import express, { Router, type RequestHandler } from 'express';
-import { isProduction } from '../../config/env.js';
+import { env, isProduction } from '../../config/env.js';
 import { errorResponse, registry, successEnvelope, z } from '../../docs/openapi.js';
 import { logger } from '../../lib/logger.js';
 import { requireAuth } from '../../middleware/auth.js';
@@ -64,7 +64,7 @@ const MockPayBody = z.object({
 });
 
 mockGatewayRouter.post('/pay', requireAuth, validate({ body: MockPayBody }), async (req, res) => {
-  if (!mockProvider || isProduction) throw ApiError.notFound();
+  if (!mockProvider || (isProduction && !env.ALLOW_MOCK_PAYMENTS)) throw ApiError.notFound();
   const { providerOrderId, outcome } = req.body as z.infer<typeof MockPayBody>;
   const order = await Order.findOne({ 'payment.providerOrderId': providerOrderId, userId: req.auth!.userId });
   if (!order) throw ApiError.notFound('Order not found');

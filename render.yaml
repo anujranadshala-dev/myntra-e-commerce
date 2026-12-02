@@ -7,7 +7,10 @@ services:
     rootDir: backend
     plan: free # sleeps after inactivity, so the first request can take ~30-60s ("cold start")
     region: singapore # closest Render region to India
-    buildCommand: npm ci && npm run build
+    # NODE_ENV=production makes `npm ci` skip devDependencies, but the build needs TypeScript.
+    # Install everything (no install scripts: skips the test-only MongoDB binary download), compile,
+    # then drop the dev packages so the running service stays lean.
+    buildCommand: npm ci --include=dev --ignore-scripts && npm run build && npm prune --omit=dev
     startCommand: node dist/server.js
     # Readiness probe: only routes traffic once MongoDB is reachable.
     healthCheckPath: /api/v1/health/ready
@@ -19,8 +22,11 @@ services:
         value: 22
       - key: LOG_LEVEL
         value: info
+      # Browser → Vercel edge (rewrite) → Render load balancer → API: two proxies.
+      # With 1, every visitor would appear to have Vercel's IP and share ONE rate-limit bucket.
+      # Verify after deploy: GET /api/v1/health returns `clientIp`. It should be YOUR public IP.
       - key: TRUST_PROXY
-        value: 1 # Render's load balancer, needed for correct client IPs in rate limiting
+        value: 2
       - key: COOKIE_SAMESITE
         value: lax # the web app calls the API through a same-origin Vercel rewrite
       - key: CORS_ORIGINS
@@ -31,6 +37,10 @@ services:
         generateValue: true # Render generates a strong random value
       - key: GEMINI_API_KEY
         sync: false
+      # Portfolio demo without Razorpay keys: allow the built-in test gateway (no real money moves).
+      # Set to false (and add rzp_test_/rzp_live_ keys) for a real store.
+      - key: ALLOW_MOCK_PAYMENTS
+        value: true
       - key: RAZORPAY_KEY_ID
         sync: false
       - key: RAZORPAY_KEY_SECRET
