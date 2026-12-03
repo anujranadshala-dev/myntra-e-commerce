@@ -8,7 +8,9 @@ pricing, race-safe checkout with MongoDB transactions, Razorpay payments, Atlas 
 and **Myra**, a Gemini-powered shopping assistant that searches the catalogue, tracks orders and fills
 your bag through tool calling.
 
-**Live demo:** _add your Vercel URL here_ · **API docs:** _`<render-url>/api/docs`_ · **Demo video:** _add link_
+**Live demo:** [myntra-e-commerce-amber.vercel.app](https://myntra-e-commerce-amber.vercel.app/) · **API docs:** [myntra-api-hk37.onrender.com/api/docs](https://myntra-api-hk37.onrender.com/api/docs) · **API status:** [`/health/ready`](https://myntra-api-hk37.onrender.com/api/v1/health/ready)
+
+> The API runs on Render's free plan, which sleeps when idle: the **first** visit after a quiet spell can take 30–60 seconds to load. After that it is fast.
 
 ### 🔑 Demo accounts
 
@@ -47,14 +49,14 @@ More test cards: [Razorpay test card details](https://razorpay.com/docs/payments
 
 |                                     |                                                                                                                                                                                                                               |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 🧠 **AI assistant (Gemini)**        | Tool calling over the real store APIs. Hybrid **vector + keyword retrieval** fused with Reciprocal Rank Fusion. Answers stream over **SSE**. Add-to-cart needs the shopper's confirmation. Guardrails, 16-case **live evals** |
+| 🧠 **AI assistant (Gemini)**        | Tool calling over the real store APIs. Hybrid **vector + keyword retrieval** fused with Reciprocal Rank Fusion. Answers stream over **SSE**. Add-to-cart needs the shopper's confirmation. Guardrails, 26-case **live evals** |
 | 🔒 **Checkout that can't oversell** | Stock reserved in a **multi-document transaction** with conditional decrements. A test fires two concurrent purchases of the last unit and asserts exactly one wins                                                           |
 | 💳 **Payments**                     | Razorpay order → **HMAC-verified** payment → idempotent webhook. **Idempotency keys** stop duplicate orders. Unpaid orders expire and release stock                                                                           |
 | ⚡ **Indexing that's measured**     | ESR-ordered compound, **partial**, multikey, TTL and text indexes. A category listing went from **20,000 documents examined → 24** (`npm run db:explain`), and tests assert the query plans                                   |
 | 🔎 **Search**                       | Atlas Search (fuzzy, boosted, autocomplete, facets) with automatic fallback to native text search                                                                                                                             |
 | 📊 **Analytics**                    | One `$facet` aggregation per dashboard: GMV, revenue, AOV, cancellation rate, IST day buckets, top products, low stock                                                                                                        |
 | 🔐 **Auth**                         | Short-lived JWT plus a rotating httpOnly refresh cookie with **reuse detection**. bcrypt, RBAC, rate limiting                                                                                                                 |
-| ✅ **Tested at every layer**        | 114 API tests (real in-memory MongoDB) · 10 frontend unit tests · **15 Playwright E2E** flows including **axe accessibility** audits · live LLM evals                                                                         |
+| ✅ **Tested at every layer**        | 136 API tests (real in-memory MongoDB) · 10 frontend unit tests · **18 Playwright E2E** flows including **axe accessibility** audits · live LLM evals                                                                         |
 
 ## Architecture
 
@@ -135,12 +137,14 @@ cd ../frontend && npm install && npm run dev
 | --------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | API integration (136) | `cd backend && npm test`               | Auth flows, RBAC, transactions under concurrency, payment signatures, webhook idempotency, query plans, analytics maths, the assistant loop with a scripted model |
 | Frontend unit (10)    | `cd frontend && npm test`              | Token-refresh de-duplication, SSE parsing across chunk boundaries, cache resets on logout                                                                         |
-| End-to-end (17)       | `cd frontend && npm run e2e`           | Real browser: browse, search, deep links, COD and online checkout, declined payment, seller dashboard, mobile layout, **WCAG 2.1 AA (axe)**                       |
+| End-to-end (18)       | `cd frontend && npm run e2e`           | Real browser: browse, search, deep links, COD and online checkout, declined payment, seller dashboard, mobile layout, **WCAG 2.1 AA (axe)**                       |
 | LLM evals (26)        | `cd backend && npm run eval:assistant` | Tool choice and arguments on real Gemini, refusals (off-topic, prompt extraction, PINs)                                                                           |
 
 ## Deploy
 
-See **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**. It takes about 45 minutes on free tiers (Atlas M0, Render, Vercel).
+**Live now:** web on Vercel ([myntra-e-commerce-amber.vercel.app](https://myntra-e-commerce-amber.vercel.app/)), API on Render, data on MongoDB Atlas. Render and Vercel redeploy automatically on every push to `main`.
+
+To deploy your own copy, see **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**. It takes about 45 minutes on free tiers (Atlas M0, Render, Vercel).
 
 ## How it was built
 
