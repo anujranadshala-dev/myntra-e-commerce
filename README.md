@@ -12,6 +12,24 @@ your bag through tool calling.
 
 > Demo logins: shopper `john@example.com / password123` · seller `seller@example.com / seller1234` · admin access on request
 
+### 💳 Trying checkout: test mode, no real money
+
+Payments run on **Razorpay test mode**: the real Razorpay checkout, but every method (cards, netbanking,
+wallets, UPI) is simulated and nobody is ever charged. Use one of Razorpay's **Indian** test cards:
+
+| Card                | Number                | Expiry          | CVV          | OTP                          |
+| ------------------- | --------------------- | --------------- | ------------ | ---------------------------- |
+| Visa (debit)        | `4100 2800 0000 1007` | any future date | any 3 digits | any 4–10 digits, e.g. `1234` |
+| Mastercard (credit) | `5555 5100 0008 1006` | any future date | any 3 digits | any 4–10 digits              |
+
+- Want to see a **failed payment**? Use `4100 2800 0008 0001` and choose **Failure**. The order stays unpaid,
+  the items stay reserved for 15 minutes, and you can retry.
+- International test cards (e.g. `4111 1111 1111 1111`) are rejected with _"International cards are not
+  supported"_. That's Razorpay's account setting, not a bug.
+- **Cash on Delivery** always works.
+
+More test cards: [Razorpay test card details](https://razorpay.com/docs/payments/payments/test-card-details/).
+
 ---
 
 ## Highlights
@@ -92,6 +110,10 @@ npm run seed                    # demo users, 2,000 products, 90 days of orders
 npm run embed                   # optional: embeddings for the assistant's semantic search
 npm run dev
 
+# Payments: with no Razorpay keys, a built-in mock gateway is used. For the real checkout window, put
+# rzp_test_* keys from https://dashboard.razorpay.com (Test mode → API Keys) into RAZORPAY_KEY_ID /
+# RAZORPAY_KEY_SECRET in .env and restart. Leave RAZORPAY_WEBHOOK_SECRET empty locally (Razorpay can't reach localhost).
+
 # 3. Web → http://localhost:3000
 cd ../frontend && npm install && npm run dev
 ```
@@ -100,10 +122,10 @@ cd ../frontend && npm install && npm run dev
 
 | Layer                 | Command                                | What it proves                                                                                                                                                    |
 | --------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| API integration (114) | `cd backend && npm test`               | Auth flows, RBAC, transactions under concurrency, payment signatures, webhook idempotency, query plans, analytics maths, the assistant loop with a scripted model |
+| API integration (136) | `cd backend && npm test`               | Auth flows, RBAC, transactions under concurrency, payment signatures, webhook idempotency, query plans, analytics maths, the assistant loop with a scripted model |
 | Frontend unit (10)    | `cd frontend && npm test`              | Token-refresh de-duplication, SSE parsing across chunk boundaries, cache resets on logout                                                                         |
-| End-to-end (15)       | `cd frontend && npm run e2e`           | Real browser: browse, search, deep links, COD and online checkout, declined payment, seller dashboard, mobile layout, **WCAG 2.1 AA (axe)**                       |
-| LLM evals (16)        | `cd backend && npm run eval:assistant` | Tool choice and arguments on real Gemini, refusals (off-topic, prompt extraction, PINs)                                                                           |
+| End-to-end (17)       | `cd frontend && npm run e2e`           | Real browser: browse, search, deep links, COD and online checkout, declined payment, seller dashboard, mobile layout, **WCAG 2.1 AA (axe)**                       |
+| LLM evals (26)        | `cd backend && npm run eval:assistant` | Tool choice and arguments on real Gemini, refusals (off-topic, prompt extraction, PINs)                                                                           |
 
 ## Deploy
 
