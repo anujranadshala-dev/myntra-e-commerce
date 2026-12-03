@@ -10,7 +10,18 @@ your bag through tool calling.
 
 **Live demo:** _add your Vercel URL here_ · **API docs:** _`<render-url>/api/docs`_ · **Demo video:** _add link_
 
-> Demo logins: shopper `john@example.com / password123` · seller `seller@example.com / seller1234` · admin access on request
+### 🔑 Demo accounts
+
+These come from the seed data (`npm run seed`) and work on the live demo and on a local setup.
+
+| Role    | Email                | Password      | What you can try                                                      |
+| ------- | -------------------- | ------------- | --------------------------------------------------------------------- |
+| Shopper | `john@example.com`   | `password123` | Browse, search, wishlist, bag, checkout, order history, ask Myra      |
+| Seller  | `seller@example.com` | `seller1234`  | Sales dashboard for their own products; add, edit and remove products |
+| Admin   | `john@admin.com`     | on request    | Store-wide analytics and every customer's orders                      |
+
+The admin password is not published because admin can manage every customer's orders. Locally the seed sets it
+to `admin1234`; on a remote database (Atlas) it generates a random one and prints it once.
 
 ### 💳 Trying checkout: test mode, no real money
 
