@@ -7,6 +7,8 @@ Free tiers throughout: **MongoDB Atlas M0** (database, Atlas Search, Vector Sear
 Browser ──▶ Vercel (SPA + CDN) ──/api/* rewrite──▶ Render (Node API) ──▶ MongoDB Atlas
 ```
 
+> **This project is live:** web [myntra-e-commerce-amber.vercel.app](https://myntra-e-commerce-amber.vercel.app/) · API [myntra-api-hk37.onrender.com](https://myntra-api-hk37.onrender.com/api/v1/health/ready). Render added a suffix to the service name (`-hk37`), so `frontend/vercel.json` points at that URL.
+
 The browser only ever talks to the Vercel domain. `/api/*` is proxied to Render, so auth cookies are
 first-party (`SameSite=Lax`) and no CORS is involved.
 
