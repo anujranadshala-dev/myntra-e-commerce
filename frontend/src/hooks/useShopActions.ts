@@ -12,16 +12,24 @@ import { getApiError } from '@/api/baseApi';
 
 const useIsAuthenticated = () => useAppSelector(state => state.auth.status === 'authenticated');
 
+/*
+ * Signed out = no data, enforced here. When a query switches to `skip`, RTK Query's hook keeps returning
+ * its LAST result, even after logout wiped the cache (resetApiState). Without this guard the previous
+ * user's bag and wishlist counts stay on screen after logout.
+ */
+
 /** The current user's cart. The query is skipped (no request) while logged out. */
 export function useCart() {
   const authed = useIsAuthenticated();
-  return useGetCartQuery(undefined, { skip: !authed });
+  const result = useGetCartQuery(undefined, { skip: !authed });
+  return authed ? result : { ...result, data: undefined };
 }
 
 /** The current user's wishlist. The query is skipped while logged out. */
 export function useWishlist() {
   const authed = useIsAuthenticated();
-  return useGetWishlistQuery(undefined, { skip: !authed });
+  const result = useGetWishlistQuery(undefined, { skip: !authed });
+  return authed ? result : { ...result, data: undefined };
 }
 
 export function useIsWishlisted(productId: string) {
@@ -31,7 +39,7 @@ export function useIsWishlisted(productId: string) {
     // Re-renders only when THIS product's status changes, not on every wishlist update.
     selectFromResult: ({ data }) => ({ isWishlisted: !!data?.productIds.includes(productId) }),
   });
-  return isWishlisted;
+  return authed && isWishlisted;
 }
 
 export type ActionResult = { ok: true } | { ok: false; message?: string; needsLogin?: boolean };
@@ -42,7 +50,7 @@ export function useShopActions() {
   const authed = useIsAuthenticated();
   const [addToCart] = useAddToCartMutation();
   const [setWishlisted] = useSetWishlistedMutation();
-  const { data: wishlist } = useGetWishlistQuery(undefined, { skip: !authed });
+  const { data: wishlist } = useWishlist();
 
   const ensureAuth = useCallback(() => {
     if (authed) return true;
