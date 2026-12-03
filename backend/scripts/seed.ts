@@ -6,7 +6,15 @@
  *
  * Deterministic (seeded PRNG): every run produces the same catalogue, so screenshots and benchmarks are reproducible.
  * Refuses to run against NODE_ENV=production.
+ *
+ * Seeding WIPES users, products, carts, wishlists and orders first. Against a remote database (e.g. Atlas):
+ *   - it only runs with SEED_CONFIRM=<database name>, so a stray re-run can't erase a live site
+ *   - the admin password comes from SEED_ADMIN_PASSWORD, or a random one is generated and printed once
+ *     (the local default "admin1234" is public in this repo)
+ *
+ *   MONGODB_URI="mongodb+srv://…/myntra?…" SEED_CONFIRM=myntra npm run seed
  */
+import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import bcrypt from 'bcryptjs';
@@ -25,6 +33,15 @@ type Category = (typeof CATEGORIES)[number];
 
 if (env.NODE_ENV === 'production') {
   console.error('Refusing to seed a production database.');
+  process.exit(1);
+}
+
+/** Anything that isn't this machine counts as remote (Atlas, a server, a teammate's DB). */
+const isRemote = !/^mongodb:\/\/(?:[^@/]*@)?(?:127\.0\.0\.1|localhost)(?::\d+)?\//.test(env.MONGODB_URI);
+const ADMIN_PASSWORD =
+  process.env.SEED_ADMIN_PASSWORD || (isRemote ? randomBytes(12).toString('base64url') : 'admin1234');
+if (ADMIN_PASSWORD.length < 8) {
+  console.error('SEED_ADMIN_PASSWORD must be at least 8 characters.');
   process.exit(1);
 }
 
@@ -394,7 +411,16 @@ async function seedOrderHistory(demoShopperId: mongoose.Types.ObjectId) {
 async function main() {
   const started = performance.now();
   await connectDatabase(env.MONGODB_URI);
-  console.log(`Seeding ${mongoose.connection.name}…`);
+  const dbName = mongoose.connection.name;
+  if (isRemote && process.env.SEED_CONFIRM !== dbName) {
+    console.error(
+      `Refusing to seed the REMOTE database "${dbName}": seeding deletes all users, products and orders.\n` +
+        `If this is really a fresh database, re-run with SEED_CONFIRM=${dbName}`,
+    );
+    await disconnectDatabase();
+    process.exit(1);
+  }
+  console.log(`Seeding ${dbName}${isRemote ? ' (remote)' : ''}…`);
 
   const models = [User, Product, RefreshToken, Cart, Wishlist, Order] as const;
   await Promise.all(models.map(m => (m as typeof User).deleteMany({})));
@@ -427,7 +453,7 @@ async function main() {
       passwordHash: await hash('seller1234'),
       role: 'seller',
     },
-    { name: 'Admin', email: 'john@admin.com', passwordHash: await hash('admin1234'), role: 'admin' },
+    { name: 'Admin', email: 'john@admin.com', passwordHash: await hash(ADMIN_PASSWORD), role: 'admin' },
   ]);
 
   const curatedDocs = curated.map(p => ({
@@ -460,7 +486,12 @@ async function main() {
   console.log('  Demo accounts:');
   console.log(`    shopper  ${shopper.email} / password123`);
   console.log(`    seller   ${seller.email} / seller1234`);
-  console.log(`    admin    ${admin.email} / admin1234`);
+  console.log(`    admin    ${admin.email} / ${ADMIN_PASSWORD}`);
+  if (isRemote && !process.env.SEED_ADMIN_PASSWORD) {
+    console.log(
+      '    ↑ generated admin password: save it now (e.g. in a password manager). It is not stored anywhere else.',
+    );
+  }
   await disconnectDatabase();
 }
 
