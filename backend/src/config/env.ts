@@ -41,7 +41,12 @@ const envSchema = z.object({
   GOOGLE_CLIENT_ID: z
     .string()
     .optional()
-    .transform(v => v || undefined),
+    .transform(v => v || undefined)
+    // Fail at startup, not at the user's first click: a typo (e.g. "false") reaches Google as a client ID
+    // and every sign-in ends in "OAuth client was not found".
+    .refine(v => v === undefined || /^[\w-]+\.apps\.googleusercontent\.com$/.test(v), {
+      message: 'must be a Web client ID ending in .apps.googleusercontent.com (or empty to disable)',
+    }),
 
   // --- Payments ---
   // Leave the Razorpay keys empty to use the built-in mock gateway (dev/test). Use rzp_test_* keys for Razorpay test mode.
