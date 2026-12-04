@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router';
 import { ShieldCheck, RefreshCw, Truck, Award } from 'lucide-react';
 
 export const Footer: React.FC = () => {
@@ -102,6 +103,11 @@ export const Footer: React.FC = () => {
                 <a href="#" className="hover:text-rose-700 transition-colors">
                   FAQ & Help
                 </a>
+              </li>
+              <li>
+                <Link to="/privacy" className="hover:text-rose-700 transition-colors">
+                  Privacy Policy
+                </Link>
               </li>
               <li>
                 <a href="#" className="hover:text-rose-700 transition-colors">

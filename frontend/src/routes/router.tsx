@@ -5,6 +5,7 @@ import { Loader2 } from 'lucide-react';
 import { RootLayout } from '@/layouts/RootLayout';
 import { HomePage } from '@/pages/HomePage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
+import { PrivacyPage } from '@/pages/PrivacyPage';
 import { RequireAuth } from './RequireAuth';
 import { ProductDetailModal } from '@/components/product/ProductDetailModal';
 import { WishlistModal } from '@/components/wishlist/WishlistModal';
@@ -84,6 +85,7 @@ export const router = createBrowserRouter([
           },
         ],
       },
+      { path: 'privacy', element: <PrivacyPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },
