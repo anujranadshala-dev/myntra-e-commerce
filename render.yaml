@@ -37,10 +37,6 @@ services:
         generateValue: true # Render generates a strong random value
       - key: GEMINI_API_KEY
         sync: false
-      # "Continue with Google" OAuth Web client ID. Public, not a secret: the browser receives it anyway
-      # (GET /api/v1/auth/config), so it lives here in the Blueprint instead of the dashboard.
-      - key: GOOGLE_CLIENT_ID
-        value: 12725089635-vih6af3j4p81q3cg8bplq6a7lf4anl29.apps.googleusercontent.com
       # Portfolio demo without Razorpay keys: allow the built-in test gateway (no real money moves).
       # Set to false (and add rzp_test_/rzp_live_ keys) for a real store.
       - key: ALLOW_MOCK_PAYMENTS
