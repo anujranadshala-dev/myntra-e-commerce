@@ -5,6 +5,7 @@ import { User, type UserDocument } from '../users/user.model.js';
 import type { LoginInput, RegisterInput } from './auth.schema.js';
 import { issueRefreshToken, revokeAllForUser, rotateRefreshToken, signAccessToken } from './token.service.js';
 import { RefreshToken } from './refreshToken.model.js';
+import { verifyGoogleIdToken } from './google.js';
 import { withTransaction } from '../../lib/transaction.js';
 import { Cart } from '../cart/cart.model.js';
 import { Wishlist } from '../wishlist/wishlist.js';
@@ -57,6 +58,53 @@ export async function login(input: LoginInput, client: ClientInfo) {
   return buildSession(user, client);
 }
 
+/**
+ * "Continue with Google": one endpoint for both sign-up and login.
+ *  1. Known Google account → log in.
+ *  2. Email already registered with a password → link Google to that account. Google has just proved
+ *     this person owns the email, but nobody ever proved that for the password (we don't verify emails
+ *     at sign-up). Someone could have registered the victim's address first and waited ("pre-account
+ *     hijacking"). So on linking, that password is removed and every existing session is ended. The
+ *     owner can set a new password from their profile.
+ *  3. New email → create a shopper account without a password.
+ */
+export async function loginWithGoogle(idToken: string, client: ClientInfo) {
+  const google = await verifyGoogleIdToken(idToken);
+
+  const known = await User.findOne({ googleId: google.sub });
+  if (known) {
+    known.lastLoginAt = new Date();
+    await known.save();
+    return buildSession(known, client);
+  }
+
+  const existing = await User.findOne({ email: google.email });
+  if (existing) {
+    // Already linked to another Google account (e.g. a work address that was reassigned): never take it over.
+    if (existing.googleId) {
+      throw ApiError.conflict('This email is linked to a different Google account');
+    }
+    existing.googleId = google.sub;
+    existing.passwordHash = undefined;
+    existing.hasPassword = false;
+    existing.lastLoginAt = new Date();
+    await existing.save();
+    await revokeAllForUser(existing.id);
+    return { ...(await buildSession(existing, client)), linked: true as const };
+  }
+
+  // A race between two first sign-ins hits the unique indexes (email, googleId) → 409, not a duplicate.
+  const user = await User.create({
+    name: google.name,
+    email: google.email,
+    googleId: google.sub,
+    hasPassword: false,
+    role: 'user',
+    lastLoginAt: new Date(),
+  });
+  return { ...(await buildSession(user, client)), created: true as const };
+}
+
 export async function refresh(presentedToken: string, client: ClientInfo) {
   const rotated = await rotateRefreshToken(presentedToken, client);
   const user = await User.findById(rotated.userId);
@@ -80,11 +128,17 @@ export async function getUserById(id: string) {
 // Account security
 // ---------------------------------------------------------------------------------------------
 
-async function verifyPassword(userId: string, password: string) {
+/**
+ * Re-authentication before a sensitive action. Accounts without a password (Google sign-in) have
+ * nothing to re-enter: their access token already proves a recent Google login.
+ */
+async function verifyPassword(userId: string, password: string | undefined, field = 'body.password') {
   const user = await User.findById(userId).select('+passwordHash');
   if (!user) throw ApiError.unauthorized('Account no longer exists');
+  if (!user.passwordHash) return user;
+  if (!password) throw ApiError.validation([{ path: field, message: 'Enter your password' }]);
   if (!(await bcrypt.compare(password, user.passwordHash))) {
-    throw ApiError.validation([{ path: 'body.password', message: 'Password is incorrect' }]);
+    throw ApiError.validation([{ path: field, message: 'Password is incorrect' }]);
   }
   return user;
 }
@@ -92,20 +146,22 @@ async function verifyPassword(userId: string, password: string) {
 /**
  * Changing the password ends every existing session (a stolen refresh token stops working immediately)
  * and starts a fresh one for this device, so the user isn't logged out here.
+ * For a Google-only account this SETS a first password (no current one to check).
  */
 export async function changePassword(
   userId: string,
-  currentPassword: string,
+  currentPassword: string | undefined,
   newPassword: string,
   client: ClientInfo,
 ) {
-  const user = await verifyPassword(userId, currentPassword).catch(err => {
-    if (err instanceof ApiError && err.code === 'VALIDATION_ERROR') {
+  const user = await verifyPassword(userId, currentPassword, 'body.currentPassword').catch(err => {
+    if (err instanceof ApiError && err.code === 'VALIDATION_ERROR' && currentPassword) {
       throw ApiError.validation([{ path: 'body.currentPassword', message: 'Current password is incorrect' }]);
     }
     throw err;
   });
   user.passwordHash = await bcrypt.hash(newPassword, env.BCRYPT_ROUNDS);
+  user.hasPassword = true;
   await user.save();
   await revokeAllForUser(user.id);
   return buildSession(user, client);
@@ -120,7 +176,7 @@ export async function changePassword(
  *  - cart, wishlist, chat history, sessions and the user document are deleted in one transaction
  * Admin accounts can't delete themselves here (avoids locking the store out of administration).
  */
-export async function deleteAccount(userId: string, password: string) {
+export async function deleteAccount(userId: string, password: string | undefined) {
   const user = await verifyPassword(userId, password);
   if (user.role === 'admin')
     throw ApiError.forbidden('Admin accounts cannot be deleted from the profile page');

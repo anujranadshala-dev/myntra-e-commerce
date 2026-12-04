@@ -50,6 +50,12 @@ export const UserSchema = z
     email: z.string(),
     role: z.enum(ROLES),
     addresses: z.array(AddressSchema),
+    hasPassword: z
+      .boolean()
+      .openapi({ description: 'False for accounts created with Google that never set a password' }),
+    googleLinked: z
+      .boolean()
+      .openapi({ description: 'True when "Continue with Google" is linked to this account' }),
     createdAt: z.string(),
   })
   .openapi('User');
@@ -58,11 +64,36 @@ export const AuthResponse = z
   .object({ user: UserSchema, accessToken: z.string(), accessTokenExpiresIn: z.number() })
   .openapi('AuthResponse');
 
+export const GoogleLoginBody = z
+  .object({
+    credential: z
+      .string()
+      .min(20)
+      .max(4096)
+      .openapi({ description: 'ID token from Google Identity Services' }),
+  })
+  .openapi('GoogleLoginRequest');
+export type GoogleLoginInput = z.infer<typeof GoogleLoginBody>;
+
+export const AuthConfigResponse = z
+  .object({
+    googleClientId: z
+      .string()
+      .nullable()
+      .openapi({ description: 'OAuth client ID for the Google button. null = Google sign-in disabled' }),
+  })
+  .openapi('AuthConfig');
+
 export type RegisterInput = z.infer<typeof RegisterBody>;
 export type LoginInput = z.infer<typeof LoginBody>;
 
 export const ChangePasswordBody = z
-  .object({ currentPassword: z.string().min(1, 'Enter your current password'), newPassword: password })
+  .object({
+    // Optional only for Google accounts without a password yet (setting a first password).
+    // The service still requires it whenever the account has one.
+    currentPassword: z.string().min(1, 'Enter your current password').optional(),
+    newPassword: password,
+  })
   .refine(v => v.currentPassword !== v.newPassword, {
     path: ['newPassword'],
     message: 'New password must be different from the current one',
@@ -72,7 +103,8 @@ export type ChangePasswordInput = z.infer<typeof ChangePasswordBody>;
 
 export const DeleteAccountBody = z
   .object({
-    password: z.string().min(1, 'Enter your password'),
+    // Required when the account has a password (the service checks); Google-only accounts have none.
+    password: z.string().min(1, 'Enter your password').optional(),
     // Typed confirmation: a deliberate step, so an account is never deleted by an accidental click.
     confirm: z.literal('DELETE', { message: 'Type DELETE to confirm' }),
   })
@@ -116,6 +148,29 @@ registry.registerPath({
     401: errorResponse('Invalid credentials'),
     429: errorResponse('Too many attempts'),
   },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/auth/google',
+  tags: ['Auth'],
+  summary: 'Continue with Google (sign up or log in)',
+  description: `Send the ID token from Google's button. The server verifies it with Google. A new email creates an account; an existing one is linked (its password is removed and other sessions end, to stop pre-account hijacking). ${cookieNote}`,
+  request: { body: json(GoogleLoginBody) },
+  responses: {
+    200: { description: 'OK', ...json(successEnvelope(AuthResponse)) },
+    401: errorResponse('Invalid or unverified Google token'),
+    409: errorResponse('Email linked to a different Google account'),
+    503: errorResponse('Google sign-in not configured'),
+  },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/auth/config',
+  tags: ['Auth'],
+  summary: 'Public sign-in options for the web app',
+  responses: { 200: { description: 'OK', ...json(successEnvelope(AuthConfigResponse)) } },
 });
 
 registry.registerPath({

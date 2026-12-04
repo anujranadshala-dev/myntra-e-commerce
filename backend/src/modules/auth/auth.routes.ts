@@ -8,10 +8,12 @@ import { sendSuccess } from '../../utils/response.js';
 import {
   ChangePasswordBody,
   DeleteAccountBody,
+  GoogleLoginBody,
   LoginBody,
   RegisterBody,
   type ChangePasswordInput,
   type DeleteAccountInput,
+  type GoogleLoginInput,
   type LoginInput,
   type RegisterInput,
 } from './auth.schema.js';
@@ -57,6 +59,17 @@ authRouter.post('/register', credentialsLimiter, validate({ body: RegisterBody }
 authRouter.post('/login', credentialsLimiter, validate({ body: LoginBody }), async (req, res) => {
   const session = await authService.login(req.body as LoginInput, clientInfo(req));
   sendSession(res, session);
+});
+
+/** "Continue with Google": verifies Google's ID token, then starts a normal session (same cookie + JWT). */
+authRouter.post('/google', credentialsLimiter, validate({ body: GoogleLoginBody }), async (req, res) => {
+  const { credential } = req.body as GoogleLoginInput;
+  sendSession(res, await authService.loginWithGoogle(credential, clientInfo(req)));
+});
+
+/** Public config for the login screen, so the Google client ID lives in ONE place (the API's env). */
+authRouter.get('/config', (_req, res) => {
+  sendSuccess(res, { googleClientId: env.GOOGLE_CLIENT_ID ?? null });
 });
 
 authRouter.post('/refresh', async (req, res) => {

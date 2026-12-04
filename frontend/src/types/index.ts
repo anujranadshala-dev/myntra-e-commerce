@@ -23,6 +23,10 @@ export interface User {
   mobile?: string;
   /** Versioned URL of the profile photo (cache-safe). */
   avatarUrl?: string;
+  /** False for accounts created with Google that never set a password. */
+  hasPassword?: boolean;
+  /** "Continue with Google" is linked to this account. */
+  googleLinked?: boolean;
   createdAt?: string;
 }
 

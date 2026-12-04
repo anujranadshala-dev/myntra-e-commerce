@@ -106,7 +106,7 @@ export const ProfilePage: React.FC = () => {
         <div className="flex-1 overflow-y-auto p-4 sm:p-6">
           {tab === 'profile' && <ProfileTab user={user} />}
           {tab === 'addresses' && <AddressesTab />}
-          {tab === 'security' && <PasswordTab />}
+          {tab === 'security' && <PasswordTab user={user} />}
           {tab === 'account' && <AccountTab user={user} />}
         </div>
       </div>
@@ -373,8 +373,10 @@ const PasswordField: React.FC<{
   );
 };
 
-const PasswordTab: React.FC = () => {
+const PasswordTab: React.FC<{ user: User }> = ({ user }) => {
   const [changePassword, state] = useChangePasswordMutation();
+  // Google-only accounts have no password yet: they SET one (nothing to confirm) instead of changing it.
+  const hasPassword = user.hasPassword !== false;
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -386,11 +388,17 @@ const PasswordTab: React.FC = () => {
     if (mismatch) return;
     setMsg({});
     try {
-      await changePassword({ currentPassword: current, newPassword: next }).unwrap();
+      await changePassword(
+        hasPassword ? { currentPassword: current, newPassword: next } : { newPassword: next },
+      ).unwrap();
       setCurrent('');
       setNext('');
       setConfirm('');
-      setMsg({ ok: 'Password changed. You were signed out on your other devices.' });
+      setMsg({
+        ok: hasPassword
+          ? 'Password changed. You were signed out on your other devices.'
+          : 'Password set. You can now log in with your email and password too.',
+      });
     } catch (err) {
       setMsg({ error: errorText(err) });
     }
@@ -399,15 +407,23 @@ const PasswordTab: React.FC = () => {
   return (
     <form onSubmit={submit} className="space-y-4 max-w-sm" aria-labelledby="pw-heading">
       <h3 id="pw-heading" className="text-sm font-extrabold text-gray-900">
-        Change password
+        {hasPassword ? 'Change password' : 'Set a password'}
       </h3>
-      <PasswordField
-        id="pw-current"
-        label="Current password"
-        value={current}
-        onChange={setCurrent}
-        autoComplete="current-password"
-      />
+      {!hasPassword && (
+        <p className="text-xs text-gray-700">
+          You sign in with Google. Add a password to also log in with <strong>{user.email}</strong> and a
+          password.
+        </p>
+      )}
+      {hasPassword && (
+        <PasswordField
+          id="pw-current"
+          label="Current password"
+          value={current}
+          onChange={setCurrent}
+          autoComplete="current-password"
+        />
+      )}
       <PasswordField
         id="pw-new"
         label="New password"
@@ -433,11 +449,11 @@ const PasswordTab: React.FC = () => {
       <Feedback {...msg} />
       <button
         type="submit"
-        disabled={state.isLoading || mismatch || !current || next.length < 8}
+        disabled={state.isLoading || mismatch || (hasPassword && !current) || next.length < 8}
         className={primaryBtn}
       >
         {state.isLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />}
-        Update password
+        {hasPassword ? 'Update password' : 'Set password'}
       </button>
     </form>
   );
@@ -451,6 +467,7 @@ const AccountTab: React.FC<{ user: User }> = ({ user }) => {
   const [password, setPassword] = useState('');
   const [typed, setTyped] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const hasPassword = user.hasPassword !== false;
 
   if (user.role === 'admin') {
     return <p className="text-sm text-gray-700">Admin accounts can't be deleted from the profile page.</p>;
@@ -460,7 +477,7 @@ const AccountTab: React.FC<{ user: User }> = ({ user }) => {
     e.preventDefault();
     setError(null);
     try {
-      await deleteAccount({ password, confirm: 'DELETE' }).unwrap();
+      await deleteAccount(hasPassword ? { password, confirm: 'DELETE' } : { confirm: 'DELETE' }).unwrap();
       // Navigate first, then end the session, so the route guard doesn't pop the login modal.
       navigate('/', { replace: true });
       dispatch(sessionEnded());
@@ -493,13 +510,15 @@ const AccountTab: React.FC<{ user: User }> = ({ user }) => {
         </button>
       ) : (
         <form onSubmit={confirmDelete} className="space-y-3 pt-1">
-          <PasswordField
-            id="del-password"
-            label="Your password"
-            value={password}
-            onChange={setPassword}
-            autoComplete="current-password"
-          />
+          {hasPassword && (
+            <PasswordField
+              id="del-password"
+              label="Your password"
+              value={password}
+              onChange={setPassword}
+              autoComplete="current-password"
+            />
+          )}
           <div>
             <label htmlFor="del-confirm" className={labelClass}>
               Type <strong>DELETE</strong> to confirm
@@ -516,7 +535,7 @@ const AccountTab: React.FC<{ user: User }> = ({ user }) => {
           <div className="flex gap-2">
             <button
               type="submit"
-              disabled={typed !== 'DELETE' || !password || state.isLoading}
+              disabled={typed !== 'DELETE' || (hasPassword && !password) || state.isLoading}
               className="px-4 py-2 bg-rose-700 text-white text-xs font-extrabold uppercase rounded-lg hover:bg-rose-800 disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
             >
               {state.isLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />}

@@ -55,8 +55,8 @@ More test cards: [Razorpay test card details](https://razorpay.com/docs/payments
 | ⚡ **Indexing that's measured**     | ESR-ordered compound, **partial**, multikey, TTL and text indexes. A category listing went from **20,000 documents examined → 24** (`npm run db:explain`), and tests assert the query plans                                   |
 | 🔎 **Search**                       | Atlas Search (fuzzy, boosted, autocomplete, facets) with automatic fallback to native text search                                                                                                                             |
 | 📊 **Analytics**                    | One `$facet` aggregation per dashboard: GMV, revenue, AOV, cancellation rate, IST day buckets, top products, low stock                                                                                                        |
-| 🔐 **Auth**                         | Short-lived JWT plus a rotating httpOnly refresh cookie with **reuse detection**. bcrypt, RBAC, rate limiting                                                                                                                 |
-| ✅ **Tested at every layer**        | 136 API tests (real in-memory MongoDB) · 10 frontend unit tests · **18 Playwright E2E** flows including **axe accessibility** audits · live LLM evals                                                                         |
+| 🔐 **Auth**                         | Short-lived JWT plus a rotating httpOnly refresh cookie with **reuse detection**. **Continue with Google** (ID token verified server-side, account linking safe against pre-account hijacking). bcrypt, RBAC, rate limiting   |
+| ✅ **Tested at every layer**        | 147 API tests (real in-memory MongoDB) · 10 frontend unit tests · **18 Playwright E2E** flows including **axe accessibility** audits · live LLM evals                                                                         |
 
 ## Architecture
 
@@ -135,7 +135,7 @@ cd ../frontend && npm install && npm run dev
 
 | Layer                 | Command                                | What it proves                                                                                                                                                    |
 | --------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| API integration (136) | `cd backend && npm test`               | Auth flows, RBAC, transactions under concurrency, payment signatures, webhook idempotency, query plans, analytics maths, the assistant loop with a scripted model |
+| API integration (147) | `cd backend && npm test`               | Auth flows, RBAC, transactions under concurrency, payment signatures, webhook idempotency, query plans, analytics maths, the assistant loop with a scripted model |
 | Frontend unit (10)    | `cd frontend && npm test`              | Token-refresh de-duplication, SSE parsing across chunk boundaries, cache resets on logout                                                                         |
 | End-to-end (18)       | `cd frontend && npm run e2e`           | Real browser: browse, search, deep links, COD and online checkout, declined payment, seller dashboard, mobile layout, **WCAG 2.1 AA (axe)**                       |
 | LLM evals (26)        | `cd backend && npm run eval:assistant` | Tool choice and arguments on real Gemini, refusals (off-topic, prompt extraction, PINs)                                                                           |
