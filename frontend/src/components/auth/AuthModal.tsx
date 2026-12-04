@@ -2,9 +2,28 @@ import React, { useState } from 'react';
 import { X, Lock, Mail, User as UserIcon } from 'lucide-react';
 import { useAppDispatch } from '@/store/hooks';
 import { sessionStarted, setIsAuthOpen } from '@/store/slices/authSlice';
-import { useLoginMutation, useRegisterMutation } from '@/api/authApi';
+import {
+  useAuthConfigQuery,
+  useGoogleLoginMutation,
+  useLoginMutation,
+  useRegisterMutation,
+} from '@/api/authApi';
 import { getApiError, type ApiErrorBody } from '@/api/baseApi';
 import { Modal } from '@/components/ui/Modal';
+import { GoogleSignInButton } from './GoogleSignInButton';
+
+/** "or" between the Google button and the email form; hidden when Google sign-in is off. */
+const GoogleDivider: React.FC = () => {
+  const { data } = useAuthConfigQuery();
+  if (!data?.googleClientId) return null;
+  return (
+    <div className="flex items-center gap-3 text-[11px] font-bold uppercase text-gray-500" aria-hidden="true">
+      <span className="flex-1 h-px bg-gray-200" />
+      or use email
+      <span className="flex-1 h-px bg-gray-200" />
+    </div>
+  );
+};
 
 const inputClass =
   'w-full bg-gray-50 border border-gray-200 text-xs rounded-xl pl-9 pr-3 py-2.5 font-medium focus:outline-none focus:border-rose-500 focus:bg-white';
@@ -13,8 +32,10 @@ export const AuthModal: React.FC = () => {
   const dispatch = useAppDispatch();
   const [login, loginState] = useLoginMutation();
   const [register, registerState] = useRegisterMutation();
-  const loading = loginState.isLoading || registerState.isLoading;
+  const [googleLogin, googleState] = useGoogleLoginMutation();
+  const loading = loginState.isLoading || registerState.isLoading || googleState.isLoading;
   const [apiError, setApiError] = useState<ApiErrorBody | null>(null);
+  const [errorFromGoogle, setErrorFromGoogle] = useState(false);
 
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [name, setName] = useState('');
@@ -32,6 +53,7 @@ export const AuthModal: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setApiError(null);
+    setErrorFromGoogle(false);
     try {
       const session =
         mode === 'login'
@@ -43,10 +65,21 @@ export const AuthModal: React.FC = () => {
     }
   };
 
+  const handleGoogle = async (credential: string) => {
+    setApiError(null);
+    setErrorFromGoogle(true);
+    try {
+      dispatch(sessionStarted(await googleLogin({ credential }).unwrap()));
+    } catch (err) {
+      setApiError(getApiError(err));
+    }
+  };
+
   // Server-side validation messages (422) are shown as a list; other errors as a single message.
+  // A Google 409 means "linked to another Google account" and keeps the server's own message.
   const errorText = apiError?.details?.length
     ? apiError.details.map(d => d.message).join(' · ')
-    : apiError?.code === 'CONFLICT'
+    : apiError?.code === 'CONFLICT' && !errorFromGoogle
       ? 'An account with this email already exists. Try logging in.'
       : apiError?.code === 'RATE_LIMITED'
         ? 'Too many attempts. Please wait a few minutes and try again.'
@@ -92,6 +125,12 @@ export const AuthModal: React.FC = () => {
             </button>
           ))}
         </div>
+
+        <GoogleSignInButton
+          onCredential={handleGoogle}
+          text={mode === 'login' ? 'continue_with' : 'signup_with'}
+        />
+        <GoogleDivider />
 
         <form onSubmit={handleSubmit} className="space-y-3.5">
           {mode === 'register' && (

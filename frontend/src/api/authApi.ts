@@ -18,6 +18,19 @@ export const authApi = baseApi.injectEndpoints({
       query: body => ({ url: '/auth/register', method: 'POST', body }),
       transformResponse: unwrap<AuthPayload>,
     }),
+    /** "Continue with Google": sends Google's ID token; the API verifies it and starts a normal session. */
+    googleLogin: build.mutation<
+      AuthPayload & { linked?: boolean; created?: boolean },
+      { credential: string }
+    >({
+      query: body => ({ url: '/auth/google', method: 'POST', body }),
+      transformResponse: unwrap<AuthPayload & { linked?: boolean; created?: boolean }>,
+    }),
+    /** Public sign-in options. googleClientId null = Google sign-in is off (button hidden). */
+    authConfig: build.query<{ googleClientId: string | null }, void>({
+      query: () => '/auth/config',
+      transformResponse: unwrap<{ googleClientId: string | null }>,
+    }),
     /** Called once on app start: turns the httpOnly cookie back into a session (survives page reloads). */
     refreshSession: build.mutation<AuthPayload, void>({
       query: () => ({ url: '/auth/refresh', method: 'POST' }),
@@ -34,4 +47,10 @@ export const authApi = baseApi.injectEndpoints({
   }),
 });
 
-export const { useLoginMutation, useRegisterMutation, useLogoutMutation } = authApi;
+export const {
+  useLoginMutation,
+  useRegisterMutation,
+  useLogoutMutation,
+  useGoogleLoginMutation,
+  useAuthConfigQuery,
+} = authApi;

@@ -34,7 +34,7 @@ export const profileApi = baseApi.injectEndpoints({
       transformResponse: unwrap<User>,
       onQueryStarted: syncUser,
     }),
-    changePassword: build.mutation<AuthPayload, { currentPassword: string; newPassword: string }>({
+    changePassword: build.mutation<AuthPayload, { currentPassword?: string; newPassword: string }>({
       query: body => ({ url: '/auth/change-password', method: 'POST', body }),
       transformResponse: unwrap<AuthPayload>,
       // New tokens: other devices were signed out, this one continues with a fresh session.
@@ -46,7 +46,7 @@ export const profileApi = baseApi.injectEndpoints({
         }
       },
     }),
-    deleteAccount: build.mutation<void, { password: string; confirm: 'DELETE' }>({
+    deleteAccount: build.mutation<void, { password?: string; confirm: 'DELETE' }>({
       query: body => ({ url: '/auth/account', method: 'DELETE', body }),
       // The caller navigates away from /profile first, then ends the session (see AccountTab).
     }),

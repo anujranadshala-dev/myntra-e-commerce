@@ -34,6 +34,14 @@ const envSchema = z.object({
   /** 'lax' when the web app and API share a site (proxy/rewrite); 'none' for cross-site (requires HTTPS). */
   COOKIE_SAMESITE: z.enum(['lax', 'strict', 'none']).default('lax'),
   BCRYPT_ROUNDS: z.coerce.number().int().min(4).max(15).default(12),
+  /**
+   * OAuth client ID for "Continue with Google" (Google Cloud → APIs & Services → Credentials → Web client).
+   * Not a secret: it ships to the browser. Leave empty to hide the Google button.
+   */
+  GOOGLE_CLIENT_ID: z
+    .string()
+    .optional()
+    .transform(v => v || undefined),
 
   // --- Payments ---
   // Leave the Razorpay keys empty to use the built-in mock gateway (dev/test). Use rzp_test_* keys for Razorpay test mode.

@@ -37,6 +37,9 @@ services:
         generateValue: true # Render generates a strong random value
       - key: GEMINI_API_KEY
         sync: false
+      # "Continue with Google" OAuth client ID (public, not a secret). Empty hides the Google button.
+      - key: GOOGLE_CLIENT_ID
+        sync: false
       # Portfolio demo without Razorpay keys: allow the built-in test gateway (no real money moves).
       # Set to false (and add rzp_test_/rzp_live_ keys) for a real store.
       - key: ALLOW_MOCK_PAYMENTS

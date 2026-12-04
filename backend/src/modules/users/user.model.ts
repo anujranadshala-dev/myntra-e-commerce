@@ -28,7 +28,12 @@ const userSchema = new Schema(
     // duplicate sign-ups impossible, even when two requests race.
     email: { type: String, required: true, unique: true, lowercase: true, trim: true, maxlength: 254 },
     // select:false means the hash is never loaded unless a query asks for it explicitly with .select('+passwordHash').
-    passwordHash: { type: String, required: true, select: false },
+    // Absent for accounts created with Google that never set a password.
+    passwordHash: { type: String, select: false },
+    /** False for Google-only accounts. Kept separately because passwordHash is never loaded with the user. */
+    hasPassword: { type: Boolean, default: true },
+    /** Google's stable account ID (`sub`). Sparse: most accounts don't have one. */
+    googleId: { type: String, unique: true, sparse: true },
     role: { type: String, enum: ROLES, default: 'user' },
     mobile: { type: String, match: INDIAN_MOBILE },
     addresses: { type: [addressSchema], default: [] },
@@ -45,8 +50,9 @@ const userSchema = new Schema(
     toJSON: {
       virtuals: false,
       transform: (_doc: unknown, ret: Record<string, unknown>) => {
-        const { avatar: _a, avatarContentType: _c, avatarUpdatedAt, ...rest } = ret;
+        const { avatar: _a, avatarContentType: _c, avatarUpdatedAt, googleId, ...rest } = ret;
         const out = serializeDoc<Record<string, unknown>>(rest);
+        out.googleLinked = typeof googleId === 'string';
         if (avatarUpdatedAt instanceof Date) {
           out.avatarUrl = `/api/v1/users/${out.id}/avatar?v=${avatarUpdatedAt.getTime()}`;
         }
