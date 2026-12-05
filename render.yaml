@@ -35,8 +35,7 @@ services:
         sync: false # Atlas connection string
       - key: JWT_ACCESS_SECRET
         generateValue: true # Render generates a strong random value
-      - key: GEMINI_API_KEY
-        sync: false
+
       # Portfolio demo without Razorpay keys: allow the built-in test gateway (no real money moves).
       # Set to false (and add rzp_test_/rzp_live_ keys) for a real store.
       - key: ALLOW_MOCK_PAYMENTS
