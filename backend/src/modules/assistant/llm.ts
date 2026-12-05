@@ -1,4 +1,5 @@
 import { GoogleGenAI, type Content, type Part } from '@google/genai';
+import { geminiHttpOptions } from './geminiHttp.js';
 import { env } from '../../config/env.js';
 import { logger } from '../../lib/logger.js';
 
@@ -50,6 +51,9 @@ export interface ChatModel {
 // Gemini adapter
 // ---------------------------------------------------------------------------------------------
 
+/** Google's documented placeholder for function calls whose real signature isn't available. */
+export const FOREIGN_THOUGHT_SIGNATURE = 'skip_thought_signature_validator';
+
 export function toGeminiContents(messages: ChatMessage[], currentModel?: string): Content[] {
   return messages.map(m => {
     const sameModel = !m.model || !currentModel || m.model === currentModel;
@@ -58,7 +62,15 @@ export function toGeminiContents(messages: ChatMessage[], currentModel?: string)
     }
     const parts: Part[] = m.parts.map(p => {
       if (p.type === 'text') return { text: p.text };
-      if (p.type === 'tool_call') return { functionCall: { id: p.id, name: p.name, args: p.args } };
+      if (p.type === 'tool_call') {
+        // This call is replayed WITHOUT the original model's raw parts (another model made it, e.g. after
+        // a quota fallback mid-answer). Gemini 3 rejects function calls without a thought signature, and
+        // Google documents this placeholder for history that comes from a different model.
+        return {
+          functionCall: { id: p.id, name: p.name, args: p.args },
+          thoughtSignature: FOREIGN_THOUGHT_SIGNATURE,
+        };
+      }
       return { functionResponse: { id: p.id, name: p.name, response: { result: p.result } } };
     });
     // Function results go back in a "user" turn in the Gemini API.
@@ -119,6 +131,7 @@ export class GeminiChatModel implements ChatModel {
     this.client = new GoogleGenAI({
       apiKey,
       httpOptions: {
+        ...geminiHttpOptions(),
         // Never wait minutes on one model: give up and let the fallback chain try the next.
         timeout: 60_000,
         // The SDK would retry 5 times with up to 60s backoff, including 429s (wasting quota). One quick retry

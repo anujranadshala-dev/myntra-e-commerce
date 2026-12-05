@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { GoogleGenAI } from '@google/genai';
+import { geminiHttpOptions } from './geminiHttp.js';
 import { env } from '../../config/env.js';
 
 /**
@@ -63,7 +64,7 @@ export class GeminiEmbedder implements Embedder {
     readonly model = env.GEMINI_EMBEDDING_MODEL,
     readonly dimensions = env.EMBEDDING_DIMENSIONS,
   ) {
-    this.client = new GoogleGenAI({ apiKey });
+    this.client = new GoogleGenAI({ apiKey, httpOptions: geminiHttpOptions() });
   }
 
   async embed(text: string): Promise<number[]> {

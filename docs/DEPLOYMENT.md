@@ -74,6 +74,28 @@ npm run search:sync                # Atlas Search + Vector Search indexes, waits
    (`https://myntra-api.onrender.com` is the default service name), commit, and push.
 3. Open the Vercel URL. Log in with `john@example.com / password123`.
 
+### Gemini relay (if the assistant says "Sorry, I had trouble answering that")
+
+Google's Gemini API only serves requests from supported locations. From Render's Singapore region it
+answers `400 User location is not supported for the API use` (search the Render logs for
+`Assistant turn failed`). Instead of moving the API (and every database query) to the US, only Gemini
+traffic goes through a small Vercel Function pinned to Washington D.C.:
+
+```
+Render API ──/api/gemini-relay/v1beta/models/…──▶ Vercel Function (iad1, US) ──▶ Google Gemini
+```
+
+[`frontend/api/gemini-relay.ts`](../frontend/api/gemini-relay.ts) forwards only Gemini model paths and requires
+a shared secret, so it is not an open proxy. The Gemini key stays on Render and is passed through per request.
+
+1. Generate a secret: `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`
+2. **Vercel** → project → Settings → Environment Variables: `GEMINI_RELAY_SECRET` = that secret (Production).
+   Redeploy, so the function picks it up.
+3. **Render** → `myntra-api` → Environment:
+   `GEMINI_BASE_URL` = `https://<vercel-domain>/api/gemini-relay` and `GEMINI_RELAY_SECRET` = the same secret.
+
+Leave both empty locally: from India, Google accepts direct calls.
+
 ## 4. Google sign-in (optional: "Continue with Google")
 
 1. https://console.cloud.google.com → create a project (e.g. `myntra-clone`).

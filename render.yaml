@@ -35,6 +35,13 @@ services:
         sync: false # Atlas connection string
       - key: JWT_ACCESS_SECRET
         generateValue: true # Render generates a strong random value
+      # Google rejects Gemini calls from this region ("User location is not supported"), so they go through
+      # the US relay on Vercel (frontend/api/gemini-relay.ts). Set both in the dashboard; the secret must
+      # match GEMINI_RELAY_SECRET on Vercel. sync: false = Render never overwrites the dashboard value.
+      - key: GEMINI_BASE_URL
+        sync: false # https://<vercel-domain>/api/gemini-relay
+      - key: GEMINI_RELAY_SECRET
+        sync: false
 
       # Portfolio demo without Razorpay keys: allow the built-in test gateway (no real money moves).
       # Set to false (and add rzp_test_/rzp_live_ keys) for a real store.

@@ -8,6 +8,7 @@ import { Product } from '../products/product.model.js';
 import {
   setChatModelForTests,
   toGeminiContents,
+  FOREIGN_THOUGHT_SIGNATURE,
   type ChatMessage,
   type ChatModel,
   type ModelEvent,
@@ -271,6 +272,33 @@ describe('conversation plumbing', () => {
       role: 'user',
       parts: [
         { functionResponse: { id: 'c1', name: 'search_products', response: { result: { count: 0 } } } },
+      ],
+    });
+  });
+
+  it("after a mid-answer model switch, another model's tool calls carry Google's placeholder signature", () => {
+    // gemini-3.8-flash ran out of quota after calling a tool; gemini-3.5-flash-lite continues the answer.
+    // Its real signature only works for the model that made it, so the placeholder is sent instead
+    // (without it Gemini 3 answers 400 "Function call is missing a thought_signature").
+    const contents = toGeminiContents(
+      [
+        { role: 'user', parts: [{ type: 'text', text: 'shoes' }] },
+        {
+          role: 'assistant',
+          parts: [{ type: 'tool_call', id: 'c1', name: 'search_products', args: { query: 'x' } }],
+          raw: [{ functionCall: { id: 'c1', name: 'search_products' }, thoughtSignature: 'sig==' }],
+          model: 'gemini-3.8-flash',
+        },
+      ],
+      'gemini-3.5-flash-lite',
+    );
+    expect(contents[1]).toEqual({
+      role: 'model',
+      parts: [
+        {
+          functionCall: { id: 'c1', name: 'search_products', args: { query: 'x' } },
+          thoughtSignature: FOREIGN_THOUGHT_SIGNATURE,
+        },
       ],
     });
   });

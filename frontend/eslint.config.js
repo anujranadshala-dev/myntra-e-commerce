@@ -26,4 +26,9 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // Vercel Functions run on the server (Node.js), not in the browser.
+    files: ['api/**/*.ts'],
+    languageOptions: { globals: globals.node },
+  },
 );
