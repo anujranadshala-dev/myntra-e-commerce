@@ -4,7 +4,7 @@ import { z } from 'zod';
  * All configuration comes from environment variables and is validated once at startup.
  * The app fails fast with a readable message instead of crashing later with `undefined`.
  */
-const envSchema = z.object({
+const fields = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(5000),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
@@ -87,12 +87,34 @@ const envSchema = z.object({
   /** Comma-separated fallback chain. Free-tier quotas are per model, so each extra model adds capacity. */
   GEMINI_CHAT_MODEL: z.string().default('gemini-3.8-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite'),
   GEMINI_EMBEDDING_MODEL: z.string().default('gemini-embedding-2'),
+  /**
+   * Optional relay for Gemini calls (frontend/api/gemini-relay.ts on Vercel, US region). Google rejects
+   * requests from some hosting regions ("User location is not supported"). Leave empty to call Google directly.
+   * Example: https://<your-vercel-domain>/api/gemini-relay
+   */
+  GEMINI_BASE_URL: z
+    .string()
+    .optional()
+    .transform(v => v?.replace(/\/+$/, '') || undefined)
+    .refine(v => v === undefined || /^https?:\/\/\S+$/.test(v), { message: 'must be an http(s) URL' }),
+  /** Shared secret the relay requires (same value on Vercel). Required when GEMINI_BASE_URL is set. */
+  GEMINI_RELAY_SECRET: z
+    .string()
+    .optional()
+    .transform(v => v || undefined)
+    .refine(v => v === undefined || v.length >= 32, { message: 'must be at least 32 characters' }),
   EMBEDDING_DIMENSIONS: z.coerce
     .number()
     .int()
     .refine(v => [768, 1536, 3072].includes(v), 'use 768, 1536 or 3072')
     .default(768),
   ASSISTANT_MAX_TOOL_ROUNDS: z.coerce.number().int().min(1).max(8).default(4),
+});
+
+// Rules that involve more than one variable.
+const envSchema = fields.refine(e => !e.GEMINI_BASE_URL || e.GEMINI_RELAY_SECRET, {
+  path: ['GEMINI_RELAY_SECRET'],
+  message: 'is required when GEMINI_BASE_URL is set (the relay rejects calls without it)',
 });
 
 export type Env = z.infer<typeof envSchema>;
