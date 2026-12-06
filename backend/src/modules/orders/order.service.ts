@@ -154,7 +154,9 @@ export async function placeOrder(userId: string, input: PlaceOrderInput, idempot
   const isOnline = input.paymentMethod === 'RAZORPAY';
   if (isOnline && !onlinePaymentsAvailable()) {
     // Refuse up front rather than create an order nobody can pay for.
-    throw ApiError.serviceUnavailable('Online payment is not available right now. Please choose Cash on Delivery.');
+    throw ApiError.serviceUnavailable(
+      'Online payment is not available right now. Please choose Cash on Delivery.',
+    );
   }
 
   // 4. External call BEFORE the transaction. Transactions may be retried and must not contain side effects.
@@ -448,4 +450,53 @@ export async function listOrders(
     items: items.map(o => serializeDoc(o)),
     meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
   };
+}
+
+/**
+ * A seller's view of the orders that contain their products. Each order is trimmed to the seller's OWN
+ * line items (never another seller's), with a seller subtotal, and the shipping address is reduced to
+ * the delivery area: the buyer's phone number and street address stay private.
+ * Read-only: changing order status is an admin action.
+ */
+export async function listSellerOrders(
+  sellerId: string,
+  filter: { status?: OrderStatus },
+  page: number,
+  limit: number,
+) {
+  const seller = new Types.ObjectId(sellerId);
+  const query = { 'items.sellerId': seller, ...(filter.status ? { status: filter.status } : {}) };
+  const [docs, total] = await Promise.all([
+    Order.find(query)
+      .sort({ createdAt: -1, _id: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .select('orderNumber items shippingAddress payment.method payment.status status createdAt')
+      .lean(),
+    Order.countDocuments(query),
+  ]);
+  const items = docs.map(o => {
+    const mine = o.items.filter(i => i.sellerId?.equals(seller));
+    const { name, city, state, pincode } = o.shippingAddress ?? {};
+    return {
+      id: String(o._id),
+      orderNumber: o.orderNumber,
+      status: o.status,
+      payment: { method: o.payment?.method, status: o.payment?.status },
+      shipTo: { name, city, state, pincode },
+      items: mine.map(i => ({
+        productId: String(i.productId),
+        title: i.title,
+        brand: i.brand,
+        slug: i.slug,
+        image: i.image,
+        size: i.size,
+        price: i.price,
+        quantity: i.quantity,
+      })),
+      sellerTotal: mine.reduce((sum, i) => sum + i.price * i.quantity, 0),
+      createdAt: o.createdAt,
+    };
+  });
+  return { items, meta: { page, limit, total, totalPages: Math.ceil(total / limit) } };
 }

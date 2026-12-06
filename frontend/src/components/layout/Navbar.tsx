@@ -346,8 +346,8 @@ export const Navbar: React.FC = () => {
                     <p className="font-extrabold text-sm text-[#282c3f]">{user.name}</p>
                     <p className="text-xs text-[#696b79] font-medium truncate">{user.email}</p>
                     {isSeller && (
-                      <p className="text-[10px] text-[#c2410c] font-extrabold mt-1 uppercase tracking-wider">
-                        Seller Account
+                      <p className="text-[10px] text-[#d81b55] font-extrabold mt-1 uppercase tracking-wider">
+                        {user.role === 'admin' ? 'Admin Account' : 'Seller Account'}
                       </p>
                     )}
                   </div>
@@ -377,10 +377,10 @@ export const Navbar: React.FC = () => {
                         role="menuitem"
                         to="/admin"
                         onClick={() => setShowProfileMenu(false)}
-                        className="w-full text-left px-3 py-2 hover:bg-amber-50 text-amber-900 font-bold flex items-center gap-2.5 transition-colors"
+                        className="w-full text-left px-3 py-2 hover:bg-[#f5f5f6] flex items-center gap-2.5 transition-colors"
                       >
-                        <ShieldCheck className="w-4 h-4 text-amber-600" aria-hidden="true" />
-                        <span>Admin Dashboard</span>
+                        <ShieldCheck className="w-4 h-4 text-[#d81b55]" aria-hidden="true" />
+                        <span>{user.role === 'admin' ? 'Admin Dashboard' : 'Seller Dashboard'}</span>
                       </Link>
                     )}
                   </div>

@@ -43,8 +43,20 @@ export const productsApi = baseApi.injectEndpoints({
       transformResponse: unwrap<Product>,
       providesTags: (_r, _e, id) => [{ type: 'Product', id }],
     }),
-    getMyProducts: build.query<{ items: Product[]; meta: PageMeta }, number | void>({
-      query: (page = 1) => ({ url: '/products/mine', params: { page, limit: 100 } }),
+    /** Dashboard list: a seller's own products; for an admin, all products (or only theirs: scope 'mine'). */
+    getMyProducts: build.query<
+      { items: Product[]; meta: PageMeta },
+      { page?: number; limit?: number; q?: string; scope?: 'all' | 'mine' } | void
+    >({
+      query: (args = {}) => ({
+        url: '/products/mine',
+        params: {
+          page: args?.page ?? 1,
+          limit: args?.limit ?? 12,
+          ...(args?.q ? { q: args.q } : {}),
+          ...(args?.scope ? { scope: args.scope } : {}),
+        },
+      }),
       transformResponse: (res: { data: Product[]; meta: PageMeta }) => ({ items: res.data, meta: res.meta }),
       providesTags: ['ProductList'],
     }),

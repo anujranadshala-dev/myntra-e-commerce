@@ -155,6 +155,21 @@ export interface Order {
   createdAt: string;
 }
 
+/** GET /seller/orders: an order trimmed to one seller's line items. No buyer phone or street address. */
+export interface SellerOrder {
+  id: string;
+  orderNumber: string;
+  status: OrderStatus;
+  payment: { method: PaymentMethod; status: PaymentStatus };
+  shipTo: { name?: string; city?: string; state?: string; pincode?: string };
+  items: Pick<
+    OrderItem,
+    'productId' | 'title' | 'brand' | 'slug' | 'image' | 'size' | 'price' | 'quantity'
+  >[];
+  sellerTotal: number;
+  createdAt: string;
+}
+
 /** Returned when an online order is awaiting payment: everything the gateway checkout needs. */
 export interface PaymentInstructions {
   provider: 'razorpay' | 'mock';

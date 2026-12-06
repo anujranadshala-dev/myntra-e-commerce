@@ -78,6 +78,10 @@ export const PageQuery = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
+export const MyProductsQuery = PageQuery.extend({
+  q: z.string().trim().max(60).optional(),
+  scope: z.enum(['all', 'mine']).optional(),
+});
 export const SuggestQuery = z.object({ q: z.string().trim().min(1).max(50) });
 
 export type CreateProductInput = z.infer<typeof CreateProductBody>;
@@ -175,9 +179,10 @@ registry.registerPath({
   method: 'get',
   path: '/products/mine',
   tags: ['Products'],
-  summary: 'Products managed by the current seller (admins: all)',
+  summary:
+    'Dashboard products: a seller sees their own; an admin sees all (or only their own with scope=mine)',
   security: sellerAuth,
-  request: { query: PageQuery },
+  request: { query: MyProductsQuery },
   responses: {
     200: { description: 'OK', ...json(successEnvelope(z.array(ProductSchema))) },
     403: errorResponse('Not a seller/admin'),
