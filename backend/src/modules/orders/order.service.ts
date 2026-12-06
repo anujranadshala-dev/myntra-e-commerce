@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import mongoose, { Types, isValidObjectId, type ClientSession } from 'mongoose';
 import { env } from '../../config/env.js';
 import { logger } from '../../lib/logger.js';
+import { escapeRegex } from '../../lib/regex.js';
 import { serializeDoc } from '../../lib/serialize.js';
 import { withTransaction } from '../../lib/transaction.js';
 import { ApiError } from '../../utils/ApiError.js';
@@ -10,7 +11,14 @@ import { buildCartView, getOrCreateCart } from '../cart/cart.service.js';
 import { Product } from '../products/product.model.js';
 import { User, type Role } from '../users/user.model.js';
 import { onlinePaymentsAvailable, paymentProvider } from '../payments/payment.provider.js';
-import { CANCELLABLE, Order, TRANSITIONS, type OrderDocument, type OrderStatus } from './order.model.js';
+import {
+  CANCELLABLE,
+  Order,
+  TRANSITIONS,
+  type OrderDocument,
+  type OrderStatus,
+  type PaymentStatus,
+} from './order.model.js';
 
 const log = logger.child({ module: 'orders' });
 
@@ -430,13 +438,16 @@ export async function getOrder(actor: Actor, orderId: string) {
 }
 
 export async function listOrders(
-  filter: { userId?: string; status?: OrderStatus },
+  filter: { userId?: string; status?: OrderStatus; paymentStatus?: PaymentStatus; q?: string },
   page: number,
   limit: number,
 ) {
   const query = {
     ...(filter.userId ? { userId: filter.userId } : {}),
     ...(filter.status ? { status: filter.status } : {}),
+    ...(filter.paymentStatus ? { 'payment.status': filter.paymentStatus } : {}),
+    // Order numbers are upper-case: a case-insensitive "contains" search on the number.
+    ...(filter.q ? { orderNumber: new RegExp(escapeRegex(filter.q.toUpperCase())) } : {}),
   };
   const [items, total] = await Promise.all([
     Order.find(query)
@@ -499,4 +510,50 @@ export async function listSellerOrders(
     };
   });
   return { items, meta: { page, limit, total, totalPages: Math.ceil(total / limit) } };
+}
+
+/** Admin order view: the full order plus who bought it. */
+export async function getAdminOrder(orderId: string) {
+  if (!isValidObjectId(orderId)) throw ApiError.notFound('Order not found');
+  const order = await Order.findById(orderId);
+  if (!order) throw ApiError.notFound('Order not found');
+  const buyer = await User.findById(order.userId).select('name email mobile isBlocked').lean();
+  return {
+    ...toView(order),
+    buyer: buyer
+      ? {
+          id: String(buyer._id),
+          name: buyer.name,
+          email: buyer.email,
+          mobile: buyer.mobile,
+          isBlocked: !!buyer.isBlocked,
+        }
+      : null, // account deleted
+  };
+}
+
+/**
+ * Records that a cancelled, paid order's money was returned. Only REFUND_PENDING → REFUNDED is allowed,
+ * and the update is conditional, so two admins clicking at once can't both "refund" it.
+ * The money itself moves in the payment gateway (Razorpay dashboard); in demo mode nothing real is charged.
+ */
+export async function markRefunded(orderId: string, reference?: string) {
+  if (!isValidObjectId(orderId)) throw ApiError.notFound('Order not found');
+  const updated = await Order.findOneAndUpdate(
+    { _id: orderId, 'payment.status': 'REFUND_PENDING' },
+    {
+      $set: {
+        'payment.status': 'REFUNDED',
+        'payment.refundedAt': new Date(),
+        ...(reference ? { 'payment.refundReference': reference } : {}),
+      },
+    },
+    { returnDocument: 'after' },
+  );
+  if (!updated) {
+    const exists = await Order.exists({ _id: orderId });
+    if (!exists) throw ApiError.notFound('Order not found');
+    throw ApiError.conflict('This order has no refund waiting (already refunded, or never paid)');
+  }
+  return getAdminOrder(orderId);
 }

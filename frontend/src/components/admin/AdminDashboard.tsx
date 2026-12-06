@@ -1,22 +1,32 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { BarChart3, LayoutDashboard, Package, ShoppingBag, X } from 'lucide-react';
+import { BarChart3, LayoutDashboard, Package, ShoppingBag, Users, X } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { Avatar } from '@/components/ui/Avatar';
 import { useAppSelector } from '@/store/hooks';
 import { AnalyticsDashboard } from './AnalyticsDashboard';
 import { OverviewTab } from './OverviewTab';
 import { ProductsTab } from './ProductsTab';
-import { OrdersTab } from './OrdersTab';
+import { OrdersTab, type OrdersView } from './OrdersTab';
+import { UsersTab } from './UsersTab';
 import { Segmented } from './dashboardUi';
 
-export type DashboardTab = 'overview' | 'analytics' | 'products' | 'orders';
+export type DashboardTab = 'overview' | 'analytics' | 'products' | 'orders' | 'users';
+export interface NavigateOpts {
+  q?: string;
+  newProduct?: boolean;
+  ordersView?: OrdersView;
+}
 
 const TABS: { id: DashboardTab; label: string; icon: React.ReactNode }[] = [
   { id: 'overview', label: 'Overview', icon: <LayoutDashboard className="w-4 h-4" aria-hidden="true" /> },
   { id: 'analytics', label: 'Analytics', icon: <BarChart3 className="w-4 h-4" aria-hidden="true" /> },
   { id: 'products', label: 'Products', icon: <Package className="w-4 h-4" aria-hidden="true" /> },
   { id: 'orders', label: 'Orders', icon: <ShoppingBag className="w-4 h-4" aria-hidden="true" /> },
+];
+const ADMIN_TABS = [
+  ...TABS,
+  { id: 'users' as const, label: 'Users', icon: <Users className="w-4 h-4" aria-hidden="true" /> },
 ];
 
 /**
@@ -27,7 +37,8 @@ const TABS: { id: DashboardTab; label: string; icon: React.ReactNode }[] = [
  * Overview   own sales, own stock, own orders    whole store
  * Analytics  own sales                           whole store, or their own sales
  * Products   own products only                   all products (or only theirs)
- * Orders     orders with their items, read-only  all orders + status changes
+ * Orders     orders with their items, read-only  all orders: details, status changes, refunds
+ * Users      (not shown)                         every account: shopper ⇄ seller, block / unblock
  *
  * The server enforces every one of these rules; the UI only mirrors them.
  */
@@ -42,8 +53,16 @@ export const AdminDashboard: React.FC = () => {
   });
   const [analyticsScope, setAnalyticsScope] = useState<'store' | 'seller'>(isAdmin ? 'store' : 'seller');
 
-  const goTo = (next: DashboardTab, opts: { q?: string; newProduct?: boolean } = {}) => {
-    if (next === 'products') setProductsIntent(i => ({ ...opts, key: i.key + 1 }));
+  // Lets the overview open Orders straight on the refunds queue.
+  const [ordersIntent, setOrdersIntent] = useState<{ view: OrdersView; key: number }>({
+    view: 'all',
+    key: 0,
+  });
+
+  const goTo = (next: DashboardTab, opts: NavigateOpts = {}) => {
+    if (next === 'products')
+      setProductsIntent(i => ({ q: opts.q, newProduct: opts.newProduct, key: i.key + 1 }));
+    if (next === 'orders') setOrdersIntent(i => ({ view: opts.ordersView ?? 'all', key: i.key + 1 }));
     setTab(next);
   };
 
@@ -86,7 +105,7 @@ export const AdminDashboard: React.FC = () => {
           aria-label="Dashboard sections"
           className="sm:w-48 shrink-0 border-b sm:border-b-0 sm:border-r border-gray-100 p-2 flex sm:flex-col gap-1 overflow-x-auto"
         >
-          {TABS.map(t => (
+          {(isAdmin ? ADMIN_TABS : TABS).map(t => (
             <button
               key={t.id}
               onClick={() => goTo(t.id)}
@@ -128,7 +147,10 @@ export const AdminDashboard: React.FC = () => {
               startWithNew={productsIntent.newProduct}
             />
           )}
-          {tab === 'orders' && <OrdersTab isAdmin={isAdmin} />}
+          {tab === 'orders' && (
+            <OrdersTab key={ordersIntent.key} isAdmin={isAdmin} initialView={ordersIntent.view} />
+          )}
+          {tab === 'users' && isAdmin && <UsersTab currentUserId={user.id} />}
         </div>
       </div>
     </Modal>

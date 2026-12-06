@@ -86,6 +86,6 @@ export function getApiError(error: unknown): ApiErrorBody {
 export const baseApi = createApi({
   reducerPath: 'api',
   baseQuery: baseQueryWithReauth,
-  tagTypes: ['Product', 'ProductList', 'Me', 'Cart', 'Wishlist', 'Addresses', 'Orders'],
+  tagTypes: ['Product', 'ProductList', 'Me', 'Cart', 'Wishlist', 'Addresses', 'Orders', 'AdminUsers'],
   endpoints: () => ({}),
 });

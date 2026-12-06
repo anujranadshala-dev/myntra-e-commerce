@@ -25,6 +25,13 @@ interface ClientInfo {
  */
 const DUMMY_HASH = bcrypt.hashSync('timing-attack-mitigation', env.BCRYPT_ROUNDS);
 
+export const BLOCKED_MESSAGE = 'This account has been blocked. Please contact support.';
+
+/** Blocked accounts get no new sessions. Existing ones were revoked when the admin blocked the account. */
+function assertNotBlocked(user: UserDocument) {
+  if (user.isBlocked) throw ApiError.forbidden(BLOCKED_MESSAGE);
+}
+
 async function buildSession(user: UserDocument, client: ClientInfo) {
   const refresh = await issueRefreshToken(user._id, client);
   return {
@@ -52,6 +59,8 @@ export async function login(input: LoginInput, client: ClientInfo) {
   const user = await User.findOne({ email: input.email }).select('+passwordHash');
   const valid = await bcrypt.compare(input.password, user?.passwordHash ?? DUMMY_HASH);
   if (!user || !valid) throw ApiError.unauthorized('Invalid email or password');
+  // Checked only after the password, so the response never tells a stranger that an account is blocked.
+  assertNotBlocked(user);
 
   user.lastLoginAt = new Date();
   await user.save();
@@ -73,6 +82,7 @@ export async function loginWithGoogle(idToken: string, client: ClientInfo) {
 
   const known = await User.findOne({ googleId: google.sub });
   if (known) {
+    assertNotBlocked(known);
     known.lastLoginAt = new Date();
     await known.save();
     return buildSession(known, client);
@@ -80,6 +90,7 @@ export async function loginWithGoogle(idToken: string, client: ClientInfo) {
 
   const existing = await User.findOne({ email: google.email });
   if (existing) {
+    assertNotBlocked(existing);
     // Already linked to another Google account (e.g. a work address that was reassigned): never take it over.
     if (existing.googleId) {
       throw ApiError.conflict('This email is linked to a different Google account');
@@ -109,6 +120,10 @@ export async function refresh(presentedToken: string, client: ClientInfo) {
   const rotated = await rotateRefreshToken(presentedToken, client);
   const user = await User.findById(rotated.userId);
   if (!user) throw ApiError.unauthorized('Account no longer exists');
+  if (user.isBlocked) {
+    await revokeAllForUser(user.id);
+    throw ApiError.forbidden(BLOCKED_MESSAGE);
+  }
   return {
     user: user.toJSON(),
     // Role is re-read from the DB here, so a role change takes effect within one access-token lifetime.

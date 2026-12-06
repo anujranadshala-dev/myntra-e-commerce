@@ -6,6 +6,7 @@ import {
   Loader2,
   Package,
   Plus,
+  RotateCcw,
   ShoppingBag,
   Truck,
 } from 'lucide-react';
@@ -13,13 +14,13 @@ import { useGetAnalyticsOverviewQuery } from '@/api/analyticsApi';
 import { useGetMyProductsQuery } from '@/api/productsApi';
 import { useGetAdminOrdersQuery, useGetSellerOrdersQuery } from '@/api/shopApi';
 import { formatPrice, formatShortDateTime } from '@/utils/format';
-import type { DashboardTab } from './AdminDashboard';
+import type { DashboardTab, NavigateOpts } from './AdminDashboard';
 import { StatusBadge, cardClass, primaryBtn, secondaryBtn } from './dashboardUi';
 
 interface OverviewTabProps {
   isAdmin: boolean;
   firstName: string;
-  onNavigate: (tab: DashboardTab, opts?: { q?: string; newProduct?: boolean }) => void;
+  onNavigate: (tab: DashboardTab, opts?: NavigateOpts) => void;
 }
 
 /**
@@ -37,6 +38,8 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ isAdmin, firstName, on
   const sellerNew = useGetSellerOrdersQuery({ page: 1, status: 'PLACED' }, { skip: isAdmin });
   const recent = isAdmin ? adminRecent : sellerRecent;
   const newOrders = (isAdmin ? adminNew : sellerNew).data?.meta.total;
+  const refundsDue = useGetAdminOrdersQuery({ page: 1, paymentStatus: 'REFUND_PENDING' }, { skip: !isAdmin })
+    .data?.meta.total;
 
   const k = analytics.data?.kpis;
   const lowStock = analytics.data?.lowStock ?? [];
@@ -84,7 +87,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ isAdmin, firstName, on
       </div>
 
       {/* What needs attention */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className={`grid grid-cols-1 sm:grid-cols-2 gap-3 ${isAdmin ? 'lg:grid-cols-3' : ''}`}>
         <AttentionCard
           icon={<Truck className="w-5 h-5" aria-hidden="true" />}
           title={
@@ -104,10 +107,23 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ isAdmin, firstName, on
                 `${lowStock.length >= 10 ? '10+' : lowStock.length} ${lowStock.length === 1 ? 'product' : 'products'} low on stock`
               : 'Low stock'
           }
-          text="5 units or fewer left. Restock before they sell out."
+          text="5 or fewer units left."
           action="View products"
           onClick={() => onNavigate('products')}
         />
+        {isAdmin && (
+          <AttentionCard
+            icon={<RotateCcw className="w-5 h-5" aria-hidden="true" />}
+            title={
+              refundsDue === undefined
+                ? 'Refunds due'
+                : `${refundsDue.toLocaleString('en-IN')} ${refundsDue === 1 ? 'refund' : 'refunds'} due`
+            }
+            text="Paid orders that were cancelled."
+            action="Review"
+            onClick={() => onNavigate('orders', { ordersView: 'refunds' })}
+          />
+        )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
@@ -226,7 +242,7 @@ const AttentionCard: React.FC<{
   <button
     type="button"
     onClick={onClick}
-    className={`${cardClass} p-4 flex items-center gap-3 text-left hover:border-rose-300 cursor-pointer group`}
+    className={`${cardClass} p-4 flex items-start gap-3 text-left hover:border-rose-300 cursor-pointer group`}
   >
     <span className="w-10 h-10 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
       {icon}
@@ -234,13 +250,13 @@ const AttentionCard: React.FC<{
     <span className="flex-1 min-w-0">
       <span className="block text-sm font-extrabold text-gray-900">{title}</span>
       <span className="block text-xs text-gray-600">{text}</span>
-    </span>
-    <span className="text-xs font-bold text-rose-700 flex items-center gap-1 shrink-0">
-      {action}
-      <ArrowRight
-        className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform"
-        aria-hidden="true"
-      />
+      <span className="mt-1.5 text-xs font-bold text-rose-700 inline-flex items-center gap-1">
+        {action}
+        <ArrowRight
+          className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform"
+          aria-hidden="true"
+        />
+      </span>
     </span>
   </button>
 );

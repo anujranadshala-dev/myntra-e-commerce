@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { isValidObjectId, type QueryFilter, type SortOrder } from 'mongoose';
+import { escapeRegex } from '../../lib/regex.js';
 import { serializeDoc } from '../../lib/serialize.js';
 import { ApiError } from '../../utils/ApiError.js';
 import type { Role } from '../users/user.model.js';
@@ -101,8 +102,6 @@ export async function listProducts(q: ListProductsInput) {
     },
   };
 }
-
-const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export interface Suggestions {
   /** Brands and sub-categories to search for. */
