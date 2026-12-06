@@ -6,7 +6,7 @@ import {
   CreateProductBody,
   ListProductsQuery,
   ProductIdParams,
-  PageQuery,
+  MyProductsQuery,
   SuggestQuery,
   UpdateProductBody,
   type CreateProductInput,
@@ -34,10 +34,15 @@ productRouter.get(
   '/mine',
   requireAuth,
   requireRole('seller', 'admin'),
-  validate({ query: PageQuery }),
+  validate({ query: MyProductsQuery }),
   async (req, res) => {
-    const { page, limit } = req.validatedQuery as { page: number; limit: number };
-    const { items, meta } = await productService.listMyProducts(req.auth!, page, limit);
+    const { page, limit, q, scope } = req.validatedQuery as {
+      page: number;
+      limit: number;
+      q?: string;
+      scope?: 'all' | 'mine';
+    };
+    const { items, meta } = await productService.listMyProducts(req.auth!, page, limit, { q, scope });
     sendSuccess(res, items, 200, meta);
   },
 );

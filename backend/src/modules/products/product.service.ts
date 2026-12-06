@@ -177,8 +177,23 @@ async function findActiveByIdOrSlug(idOrSlug: string) {
 }
 
 /** Seller dashboard: a seller sees their own products, an admin sees everything (uses the seller_newest index). */
-export async function listMyProducts(actor: Actor, page: number, limit: number) {
-  const filter = { isActive: true, ...(actor.role === 'admin' ? {} : { sellerId: actor.userId }) };
+/**
+ * Dashboard product list. A seller only ever sees their own products. An admin sees the whole catalogue
+ * by default, or only their own with `scope: 'mine'`. `q` matches the title or brand.
+ */
+export async function listMyProducts(
+  actor: Actor,
+  page: number,
+  limit: number,
+  opts: { q?: string; scope?: 'all' | 'mine' } = {},
+) {
+  const ownOnly = actor.role !== 'admin' || opts.scope === 'mine';
+  const search = opts.q ? new RegExp(escapeRegex(opts.q), 'i') : null;
+  const filter = {
+    isActive: true,
+    ...(ownOnly ? { sellerId: actor.userId } : {}),
+    ...(search ? { $or: [{ title: search }, { brand: search }] } : {}),
+  };
   const [items, total] = await Promise.all([
     Product.find(filter)
       .sort({ createdAt: -1, _id: 1 })

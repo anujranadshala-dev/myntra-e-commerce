@@ -6,6 +6,7 @@ import type {
   PageMeta,
   PaymentInstructions,
   PaymentMethod,
+  SellerOrder,
   Wishlist,
 } from '@/types';
 import { baseApi, unwrap } from './baseApi';
@@ -178,9 +179,24 @@ export const shopApi = baseApi.injectEndpoints({
     >({
       query: (args = {}) => ({
         url: '/admin/orders',
-        params: { page: args?.page ?? 1, limit: 50, ...(args?.status ? { status: args.status } : {}) },
+        params: { page: args?.page ?? 1, limit: 10, ...(args?.status ? { status: args.status } : {}) },
       }),
       transformResponse: (res: { data: Order[]; meta: PageMeta }) => ({ items: res.data, meta: res.meta }),
+      providesTags: ['Orders'],
+    }),
+    /** Orders containing the seller's products, trimmed to their own line items (read-only). */
+    getSellerOrders: build.query<
+      { items: SellerOrder[]; meta: PageMeta },
+      { page?: number; status?: string } | void
+    >({
+      query: (args = {}) => ({
+        url: '/seller/orders',
+        params: { page: args?.page ?? 1, limit: 10, ...(args?.status ? { status: args.status } : {}) },
+      }),
+      transformResponse: (res: { data: SellerOrder[]; meta: PageMeta }) => ({
+        items: res.data,
+        meta: res.meta,
+      }),
       providesTags: ['Orders'],
     }),
     updateOrderStatus: build.mutation<Order, { orderId: string; status: string; note?: string }>({
@@ -241,5 +257,6 @@ export const {
   useGetMyOrdersQuery,
   useCancelOrderMutation,
   useGetAdminOrdersQuery,
+  useGetSellerOrdersQuery,
   useUpdateOrderStatusMutation,
 } = shopApi;

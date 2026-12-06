@@ -2,6 +2,8 @@ import { expect, type Page } from '@playwright/test';
 
 export const SHOPPER = { email: 'john@example.com', password: 'password123', firstName: 'John' };
 export const SELLER = { email: 'seller@example.com', password: 'seller1234', firstName: 'Style' };
+/** The local/E2E seed's admin. On a remote database the seed generates a random password instead. */
+export const ADMIN = { email: 'john@admin.com', password: 'admin1234', firstName: 'Admin' };
 
 /** Logs in through the real UI (the auth modal), the way a user would. */
 export async function login(page: Page, user = SHOPPER) {

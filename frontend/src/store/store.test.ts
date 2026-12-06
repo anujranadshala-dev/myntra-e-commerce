@@ -141,7 +141,7 @@ describe('API client: silent token refresh', () => {
     store.dispatch(sessionStarted({ user, accessToken: 'expired' }));
 
     const results = await Promise.all(
-      [1, 2, 3].map(page => store.dispatch(productsApi.endpoints.getMyProducts.initiate(page))),
+      [1, 2, 3].map(page => store.dispatch(productsApi.endpoints.getMyProducts.initiate({ page }))),
     );
 
     expect(results.every(r => r.isSuccess)).toBe(true);
@@ -157,7 +157,7 @@ describe('API client: silent token refresh', () => {
       json(401, { success: false, error: { code: 'UNAUTHORIZED', message: 'nope' } }),
     );
     store.dispatch(sessionStarted({ user, accessToken: 'expired' }));
-    const result = await store.dispatch(productsApi.endpoints.getMyProducts.initiate(1));
+    const result = await store.dispatch(productsApi.endpoints.getMyProducts.initiate({ page: 1 }));
     // The session listener wipes the API cache on sessionEnded, so the request never resolves as a success.
     expect(result.isSuccess).toBe(false);
     expect(store.getState().auth.status).toBe('anonymous');

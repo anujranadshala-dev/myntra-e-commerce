@@ -16,11 +16,11 @@ your bag through tool calling.
 
 These come from the seed data (`npm run seed`) and work on the live demo and on a local setup.
 
-| Role    | Email                | Password      | What you can try                                                      |
-| ------- | -------------------- | ------------- | --------------------------------------------------------------------- |
-| Shopper | `john@example.com`   | `password123` | Browse, search, wishlist, bag, checkout, order history, ask Myra      |
-| Seller  | `seller@example.com` | `seller1234`  | Sales dashboard for their own products; add, edit and remove products |
-| Admin   | `john@admin.com`     | on request    | Store-wide analytics and every customer's orders                      |
+| Role    | Email                | Password      | What you can try                                                               |
+| ------- | -------------------- | ------------- | ------------------------------------------------------------------------------ |
+| Shopper | `john@example.com`   | `password123` | Browse, search, wishlist, bag, checkout, order history, ask Myra               |
+| Seller  | `seller@example.com` | `seller1234`  | Seller dashboard: own sales, own products (price, sizes, stock) and own orders |
+| Admin   | `john@admin.com`     | on request    | Admin dashboard: store-wide analytics, every product, order status changes     |
 
 The admin password is not published because admin can manage every customer's orders. Locally the seed sets it
 to `admin1234`; on a remote database (Atlas) it generates a random one and prints it once.
@@ -56,7 +56,7 @@ More test cards: [Razorpay test card details](https://razorpay.com/docs/payments
 | 🔎 **Search**                       | Atlas Search (fuzzy, boosted, autocomplete, facets) with automatic fallback to native text search                                                                                                                             |
 | 📊 **Analytics**                    | One `$facet` aggregation per dashboard: GMV, revenue, AOV, cancellation rate, IST day buckets, top products, low stock                                                                                                        |
 | 🔐 **Auth**                         | Short-lived JWT plus a rotating httpOnly refresh cookie with **reuse detection**. **Continue with Google** (ID token verified server-side, account linking safe against pre-account hijacking). bcrypt, RBAC, rate limiting   |
-| ✅ **Tested at every layer**        | 147 API tests (real in-memory MongoDB) · 10 frontend unit tests · **18 Playwright E2E** flows including **axe accessibility** audits · live LLM evals                                                                         |
+| ✅ **Tested at every layer**        | 156 API tests (real in-memory MongoDB) · 16 frontend unit tests · **19 Playwright E2E** flows including **axe accessibility** audits · live LLM evals                                                                         |
 
 ## Architecture
 
@@ -135,9 +135,9 @@ cd ../frontend && npm install && npm run dev
 
 | Layer                 | Command                                | What it proves                                                                                                                                                    |
 | --------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| API integration (147) | `cd backend && npm test`               | Auth flows, RBAC, transactions under concurrency, payment signatures, webhook idempotency, query plans, analytics maths, the assistant loop with a scripted model |
-| Frontend unit (10)    | `cd frontend && npm test`              | Token-refresh de-duplication, SSE parsing across chunk boundaries, cache resets on logout                                                                         |
-| End-to-end (18)       | `cd frontend && npm run e2e`           | Real browser: browse, search, deep links, COD and online checkout, declined payment, seller dashboard, mobile layout, **WCAG 2.1 AA (axe)**                       |
+| API integration (156) | `cd backend && npm test`               | Auth flows, RBAC, transactions under concurrency, payment signatures, webhook idempotency, query plans, analytics maths, the assistant loop with a scripted model |
+| Frontend unit (16)    | `cd frontend && npm test`              | Token-refresh de-duplication, SSE parsing across chunk boundaries, cache resets on logout                                                                         |
+| End-to-end (19)       | `cd frontend && npm run e2e`           | Real browser: browse, search, deep links, COD and online checkout, declined payment, seller and admin dashboards, mobile layout, **WCAG 2.1 AA (axe)**            |
 | LLM evals (26)        | `cd backend && npm run eval:assistant` | Tool choice and arguments on real Gemini, refusals (off-topic, prompt extraction, PINs)                                                                           |
 
 ## Deploy

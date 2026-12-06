@@ -9,3 +9,12 @@ export const formatDate = (iso: string) => {
     ? iso
     : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 };
+
+/** "6 Dec, 3:45 pm": for lists where the year is obvious. */
+export const formatShortDateTime = (iso: string) =>
+  new Date(iso).toLocaleString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+  });

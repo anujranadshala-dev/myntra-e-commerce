@@ -96,6 +96,22 @@ adminOrderRouter.patch(
   },
 );
 
+// ---------- seller ----------
+/** GET /seller/orders: orders that contain the seller's products, trimmed to their own line items. */
+export const sellerOrderRouter = Router();
+sellerOrderRouter.use(requireAuth, requireRole('seller', 'admin'));
+
+sellerOrderRouter.get('/', validate({ query: ListQuery }), async (req, res) => {
+  const q = req.validatedQuery as z.infer<typeof ListQuery>;
+  const { items, meta } = await orderService.listSellerOrders(
+    req.auth!.userId,
+    { status: q.status },
+    q.page,
+    q.limit,
+  );
+  sendSuccess(res, items, 200, meta);
+});
+
 // ---------- OpenAPI ----------
 const OrderSchema = z
   .object({
@@ -242,5 +258,47 @@ registry.registerPath({
   responses: {
     200: { description: 'OK', ...json(successEnvelope(OrderSchema)) },
     409: errorResponse('Invalid transition'),
+  },
+});
+
+const SellerOrderSchema = z
+  .object({
+    id: z.string(),
+    orderNumber: z.string(),
+    status: z.enum(ORDER_STATUSES),
+    payment: z.object({ method: z.enum(PAYMENT_METHODS), status: z.enum(PAYMENT_STATUSES) }),
+    shipTo: z.object({
+      name: z.string().optional(),
+      city: z.string().optional(),
+      state: z.string().optional(),
+      pincode: z.string().optional(),
+    }),
+    items: z.array(
+      z.object({
+        productId: z.string(),
+        title: z.string(),
+        brand: z.string(),
+        slug: z.string().optional(),
+        image: z.string().optional(),
+        size: z.string(),
+        price: z.number(),
+        quantity: z.number(),
+      }),
+    ),
+    sellerTotal: z.number(),
+    createdAt: z.string(),
+  })
+  .openapi('SellerOrder');
+
+registry.registerPath({
+  method: 'get',
+  path: '/seller/orders',
+  tags: ['Seller'],
+  summary: "Orders containing my products (only my line items; buyer's phone and street are hidden)",
+  security,
+  request: { query: ListQuery },
+  responses: {
+    200: { description: 'OK', ...json(successEnvelope(z.array(SellerOrderSchema))) },
+    403: errorResponse('Sellers and admins only'),
   },
 });
