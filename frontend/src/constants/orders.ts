@@ -16,6 +16,7 @@ export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
   FAILED: 'Failed',
   CANCELLED: 'Not charged',
   REFUND_PENDING: 'Refund initiated',
+  REFUNDED: 'Refunded',
 };
 
 /** Mirrors the server's state machine (backend/src/modules/orders/order.model.ts). The server enforces it. */

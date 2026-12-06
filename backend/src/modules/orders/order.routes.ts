@@ -29,6 +29,13 @@ const ListQuery = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(10),
   status: z.enum(ORDER_STATUSES).optional(),
 });
+const AdminListQuery = ListQuery.extend({
+  paymentStatus: z.enum(PAYMENT_STATUSES).optional(),
+  q: z.string().trim().max(40).optional(),
+});
+const RefundBody = z
+  .object({ reference: z.string().trim().max(100).optional() })
+  .openapi('MarkRefundedRequest');
 const StatusBody = z
   .object({ status: z.enum(ORDER_STATUSES), note: z.string().trim().max(200).optional() })
   .openapi('UpdateOrderStatusRequest');
@@ -81,11 +88,23 @@ orderRouter.post('/:id/cancel', validate({ params: OrderParams, body: CancelBody
 export const adminOrderRouter = Router();
 adminOrderRouter.use(requireAuth, requireRole('admin'));
 
-adminOrderRouter.get('/', validate({ query: ListQuery }), async (req, res) => {
-  const q = req.validatedQuery as z.infer<typeof ListQuery>;
-  const { items, meta } = await orderService.listOrders({ status: q.status }, q.page, q.limit);
+adminOrderRouter.get('/', validate({ query: AdminListQuery }), async (req, res) => {
+  const { page, limit, ...filter } = req.validatedQuery as z.infer<typeof AdminListQuery>;
+  const { items, meta } = await orderService.listOrders(filter, page, limit);
   sendSuccess(res, items, 200, meta);
 });
+
+adminOrderRouter.get('/:id', validate({ params: OrderParams }), async (req, res) => {
+  sendSuccess(res, await orderService.getAdminOrder(String(req.params.id)));
+});
+
+adminOrderRouter.post(
+  '/:id/refund',
+  validate({ params: OrderParams, body: RefundBody }),
+  async (req, res) => {
+    sendSuccess(res, await orderService.markRefunded(String(req.params.id), req.body.reference));
+  },
+);
 
 adminOrderRouter.patch(
   '/:id/status',
@@ -240,9 +259,9 @@ registry.registerPath({
   method: 'get',
   path: '/admin/orders',
   tags: ['Admin'],
-  summary: 'All orders (admin)',
+  summary: 'All orders (admin): filter by status or payment status (e.g. REFUND_PENDING), search by number',
   security,
-  request: { query: ListQuery },
+  request: { query: AdminListQuery },
   responses: {
     200: { description: 'OK', ...json(successEnvelope(z.array(OrderSchema))) },
     403: errorResponse('Admins only'),
@@ -300,5 +319,29 @@ registry.registerPath({
   responses: {
     200: { description: 'OK', ...json(successEnvelope(z.array(SellerOrderSchema))) },
     403: errorResponse('Sellers and admins only'),
+  },
+});
+registry.registerPath({
+  method: 'get',
+  path: '/admin/orders/{id}',
+  tags: ['Admin'],
+  summary: 'One order with its buyer (name, email, mobile)',
+  security,
+  request: { params: OrderParams },
+  responses: {
+    200: { description: 'OK', ...json(successEnvelope(OrderSchema)) },
+    404: errorResponse('Not found'),
+  },
+});
+registry.registerPath({
+  method: 'post',
+  path: '/admin/orders/{id}/refund',
+  tags: ['Admin'],
+  summary: 'Record that a cancelled paid order was refunded (REFUND_PENDING → REFUNDED)',
+  security,
+  request: { params: OrderParams, body: json(RefundBody) },
+  responses: {
+    200: { description: 'Refunded', ...json(successEnvelope(OrderSchema)) },
+    409: errorResponse('No refund waiting'),
   },
 });

@@ -175,11 +175,17 @@ export const shopApi = baseApi.injectEndpoints({
     // ---------------- Admin ----------------
     getAdminOrders: build.query<
       { items: Order[]; meta: PageMeta },
-      { page?: number; status?: string } | void
+      { page?: number; status?: string; paymentStatus?: string; q?: string } | void
     >({
       query: (args = {}) => ({
         url: '/admin/orders',
-        params: { page: args?.page ?? 1, limit: 10, ...(args?.status ? { status: args.status } : {}) },
+        params: {
+          page: args?.page ?? 1,
+          limit: 10,
+          ...(args?.status ? { status: args.status } : {}),
+          ...(args?.paymentStatus ? { paymentStatus: args.paymentStatus } : {}),
+          ...(args?.q ? { q: args.q } : {}),
+        },
       }),
       transformResponse: (res: { data: Order[]; meta: PageMeta }) => ({ items: res.data, meta: res.meta }),
       providesTags: ['Orders'],

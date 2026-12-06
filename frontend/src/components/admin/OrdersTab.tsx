@@ -1,54 +1,130 @@
-import React, { useState } from 'react';
-import { Loader2, ShoppingBag } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Loader2, RotateCcw, Search, ShoppingBag } from 'lucide-react';
 import type { Order, OrderStatus, SellerOrder } from '@/types';
 import { NEXT_STATUSES, ORDER_STATUS_LABEL, PAYMENT_STATUS_LABEL } from '@/constants/orders';
 import { useGetAdminOrdersQuery, useGetSellerOrdersQuery, useUpdateOrderStatusMutation } from '@/api/shopApi';
 import { getApiError } from '@/api/baseApi';
 import { formatPrice, formatShortDateTime } from '@/utils/format';
-import { EmptyState, Pager, SectionHeader, StatusBadge, cardClass, inputClass } from './dashboardUi';
+import { AdminOrderDetail } from './AdminOrderDetail';
+import {
+  EmptyState,
+  Pager,
+  SectionHeader,
+  Segmented,
+  StatusBadge,
+  cardClass,
+  inputClass,
+} from './dashboardUi';
 
 const STATUS_FILTERS = Object.keys(ORDER_STATUS_LABEL) as OrderStatus[];
 
-/** Admin: every order, with status management. Seller: orders that include their products (read-only). */
-export const OrdersTab: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
-  const [status, setStatus] = useState<OrderStatus | ''>('');
-  const [page, setPage] = useState(1);
-  const args = { page, status: status || undefined };
+export type OrdersView = 'all' | 'refunds';
 
-  const admin = useGetAdminOrdersQuery(args, { skip: !isAdmin });
-  const seller = useGetSellerOrdersQuery(args, { skip: isAdmin });
+/**
+ * Admin: every order. Search by number, filter by status, open an order for the full picture, and work
+ * through the refunds queue. Seller: orders that include their products (read-only).
+ */
+export const OrdersTab: React.FC<{ isAdmin: boolean; initialView?: OrdersView }> = ({
+  isAdmin,
+  initialView = 'all',
+}) => {
+  const [view, setView] = useState<OrdersView>(initialView);
+  const [status, setStatus] = useState<OrderStatus | ''>('');
+  const [search, setSearch] = useState('');
+  const [q, setQ] = useState('');
+  const [page, setPage] = useState(1);
+  const [openId, setOpenId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setQ(search.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  const refunds = isAdmin && view === 'refunds';
+  const admin = useGetAdminOrdersQuery(
+    refunds
+      ? { page, paymentStatus: 'REFUND_PENDING', q: q || undefined }
+      : { page, status: status || undefined, q: q || undefined },
+    { skip: !isAdmin },
+  );
+  const seller = useGetSellerOrdersQuery({ page, status: status || undefined }, { skip: isAdmin });
+  // Shared with the overview card, so the count is already cached.
+  const refundsDue = useGetAdminOrdersQuery({ page: 1, paymentStatus: 'REFUND_PENDING' }, { skip: !isAdmin });
   const { data, isLoading, isFetching, isError, error } = isAdmin ? admin : seller;
+  const dueCount = refundsDue.data?.meta.total;
 
   return (
     <section aria-label="Orders">
       <SectionHeader
-        title={isAdmin ? 'All orders' : 'My orders'}
+        title={isAdmin ? (refunds ? 'Refunds due' : 'All orders') : 'My orders'}
         subtitle={
           isAdmin
-            ? 'Move orders along: processing → shipped → delivered. Invalid steps are blocked by the server.'
+            ? refunds
+              ? 'Paid orders that were cancelled. Send each refund, then mark it refunded.'
+              : 'Open an order for full details. Move it along: processing → shipped → delivered.'
             : 'Orders that include your products. Only your items are shown; Myntra updates the delivery status.'
         }
       >
-        <label htmlFor="order-status-filter" className="sr-only">
-          Filter by status
-        </label>
-        <select
-          id="order-status-filter"
-          value={status}
-          onChange={e => {
-            setStatus(e.target.value as OrderStatus | '');
-            setPage(1);
-          }}
-          className={`${inputClass} w-auto cursor-pointer`}
-        >
-          <option value="">All statuses</option>
-          {STATUS_FILTERS.map(s => (
-            <option key={s} value={s}>
-              {ORDER_STATUS_LABEL[s]}
-            </option>
-          ))}
-        </select>
+        {isAdmin && (
+          <Segmented
+            label="Order view"
+            value={view}
+            onChange={v => {
+              setView(v);
+              setPage(1);
+            }}
+            options={[
+              { value: 'all', label: 'All orders' },
+              { value: 'refunds', label: `Refunds due${dueCount ? ` (${dueCount})` : ''}` },
+            ]}
+          />
+        )}
       </SectionHeader>
+
+      <div className="flex flex-wrap items-center gap-2 mb-4">
+        {isAdmin && (
+          <div className="relative flex-1 min-w-[200px]">
+            <Search
+              className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder="Search by order number, e.g. MYN-SEED-00109"
+              aria-label="Search orders"
+              className={`${inputClass} pl-9`}
+            />
+          </div>
+        )}
+        {!refunds && (
+          <>
+            <label htmlFor="order-status-filter" className="sr-only">
+              Filter by status
+            </label>
+            <select
+              id="order-status-filter"
+              value={status}
+              onChange={e => {
+                setStatus(e.target.value as OrderStatus | '');
+                setPage(1);
+              }}
+              className={`${inputClass} w-auto cursor-pointer`}
+            >
+              <option value="">All statuses</option>
+              {STATUS_FILTERS.map(s => (
+                <option key={s} value={s}>
+                  {ORDER_STATUS_LABEL[s]}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
+      </div>
 
       {isLoading ? (
         <p className="p-6 text-sm text-gray-600 flex items-center gap-2" role="status">
@@ -62,14 +138,24 @@ export const OrdersTab: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
         <div className={cardClass}>
           <EmptyState
             icon={<ShoppingBag className="w-5 h-5" aria-hidden="true" />}
-            title={status ? `No orders are "${ORDER_STATUS_LABEL[status]}"` : 'No orders yet'}
+            title={
+              refunds
+                ? 'No refunds due'
+                : q
+                  ? `No orders match "${q}"`
+                  : status
+                    ? `No orders are "${ORDER_STATUS_LABEL[status]}"`
+                    : 'No orders yet'
+            }
             text={isAdmin ? undefined : 'When a shopper buys one of your products, it shows up here.'}
           />
         </div>
       ) : (
         <ul className={`space-y-3 transition-opacity ${isFetching ? 'opacity-60' : ''}`}>
           {isAdmin
-            ? (data.items as Order[]).map(o => <AdminOrderCard key={o.id} order={o} />)
+            ? (data.items as Order[]).map(o => (
+                <AdminOrderCard key={o.id} order={o} onOpen={() => setOpenId(o.id)} />
+              ))
             : (data.items as SellerOrder[]).map(o => <SellerOrderCard key={o.id} order={o} />)}
         </ul>
       )}
@@ -83,6 +169,8 @@ export const OrdersTab: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
           onPage={setPage}
         />
       )}
+
+      {openId && <AdminOrderDetail orderId={openId} onClose={() => setOpenId(null)} />}
     </section>
   );
 };
@@ -124,7 +212,7 @@ const OrderMeta: React.FC<{ orderNumber: string; createdAt: string; status: Orde
   </div>
 );
 
-const AdminOrderCard: React.FC<{ order: Order }> = ({ order }) => {
+const AdminOrderCard: React.FC<{ order: Order; onOpen: () => void }> = ({ order, onOpen }) => {
   const [updateStatus, { isLoading }] = useUpdateOrderStatusMutation();
   const [error, setError] = useState<string | null>(null);
   const next = NEXT_STATUSES[order.status];
@@ -145,6 +233,11 @@ const AdminOrderCard: React.FC<{ order: Order }> = ({ order }) => {
         <Thumbs items={order.items} />
         <div className="flex-1 min-w-0 space-y-1">
           <OrderMeta orderNumber={order.orderNumber} createdAt={order.createdAt} status={order.status} />
+          {order.payment.status === 'REFUND_PENDING' && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-amber-50 text-amber-800">
+              <RotateCcw className="w-3 h-3" aria-hidden="true" /> Refund due
+            </span>
+          )}
           <p className="text-xs text-gray-600 truncate">
             {units} {units === 1 ? 'item' : 'items'} · {order.shippingAddress.name},{' '}
             {order.shippingAddress.city} {order.shippingAddress.pincode} ·{' '}
@@ -153,9 +246,19 @@ const AdminOrderCard: React.FC<{ order: Order }> = ({ order }) => {
           </p>
         </div>
         <div className="flex items-center gap-3 sm:flex-col sm:items-end">
-          <span className="font-extrabold text-gray-900 tabular-nums">
-            {formatPrice(order.pricing.totalAmount)}
-          </span>
+          <div className="flex items-center gap-3">
+            <span className="font-extrabold text-gray-900 tabular-nums">
+              {formatPrice(order.pricing.totalAmount)}
+            </span>
+            <button
+              type="button"
+              onClick={onOpen}
+              aria-label={`View details of order ${order.orderNumber}`}
+              className="text-xs font-bold text-rose-700 hover:underline cursor-pointer"
+            >
+              Details
+            </button>
+          </div>
           {next.length > 0 ? (
             <div className="flex items-center gap-1.5">
               {isLoading && <Loader2 className="w-3.5 h-3.5 animate-spin text-gray-500" aria-hidden="true" />}

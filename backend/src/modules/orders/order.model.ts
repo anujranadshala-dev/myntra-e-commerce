@@ -13,7 +13,16 @@ export const ORDER_STATUSES = [
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
 export const PAYMENT_METHODS = ['COD', 'RAZORPAY'] as const;
-export const PAYMENT_STATUSES = ['PENDING', 'PAID', 'FAILED', 'CANCELLED', 'REFUND_PENDING'] as const;
+/** REFUND_PENDING: a paid order was cancelled. REFUNDED: an admin recorded that the money went back. */
+export const PAYMENT_STATUSES = [
+  'PENDING',
+  'PAID',
+  'FAILED',
+  'CANCELLED',
+  'REFUND_PENDING',
+  'REFUNDED',
+] as const;
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 
 /**
  * Allowed status transitions: a small state machine, enforced server-side.
@@ -87,6 +96,9 @@ const orderSchema = new Schema(
       providerOrderId: { type: String },
       paymentId: { type: String },
       paidAt: { type: Date },
+      refundedAt: { type: Date },
+      /** e.g. the gateway's refund id, or a note. */
+      refundReference: { type: String },
     },
     status: { type: String, enum: ORDER_STATUSES, required: true },
     statusHistory: {
@@ -110,6 +122,11 @@ orderSchema.index({ createdAt: -1 });
 orderSchema.index({ 'items.sellerId': 1, createdAt: -1 });
 // Admin order list filtered by status.
 orderSchema.index({ status: 1, createdAt: -1 });
+// Refund queue: only orders still waiting for a refund are in this index, so it stays tiny.
+orderSchema.index(
+  { createdAt: -1 },
+  { partialFilterExpression: { 'payment.status': 'REFUND_PENDING' }, name: 'refunds_due' },
+);
 // Webhook and payment verification look orders up by the gateway's order id.
 orderSchema.index(
   { 'payment.providerOrderId': 1 },

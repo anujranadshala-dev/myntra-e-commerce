@@ -119,7 +119,7 @@ export interface Wishlist {
 export type OrderStatus =
   'PENDING_PAYMENT' | 'PLACED' | 'PROCESSING' | 'SHIPPED' | 'OUT_FOR_DELIVERY' | 'DELIVERED' | 'CANCELLED';
 export type PaymentMethod = 'COD' | 'RAZORPAY';
-export type PaymentStatus = 'PENDING' | 'PAID' | 'FAILED' | 'CANCELLED' | 'REFUND_PENDING';
+export type PaymentStatus = 'PENDING' | 'PAID' | 'FAILED' | 'CANCELLED' | 'REFUND_PENDING' | 'REFUNDED';
 
 export interface OrderItem {
   productId: string;
@@ -147,6 +147,8 @@ export interface Order {
     providerOrderId?: string;
     paymentId?: string;
     paidAt?: string;
+    refundedAt?: string;
+    refundReference?: string;
   };
   status: OrderStatus;
   statusHistory: { status: OrderStatus; at: string; note?: string }[];
@@ -168,6 +170,40 @@ export interface SellerOrder {
   >[];
   sellerTotal: number;
   createdAt: string;
+}
+
+/** GET /admin/orders/:id: the full order plus its buyer (null if the account was deleted). */
+export interface AdminOrder extends Order {
+  buyer: { id: string; name: string; email: string; mobile?: string; isBlocked: boolean } | null;
+}
+
+/** GET /admin/users */
+export interface AdminUser {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  mobile?: string;
+  avatarUrl?: string;
+  googleLinked?: boolean;
+  isBlocked: boolean;
+  blockedAt?: string;
+  lastLoginAt?: string;
+  createdAt: string;
+  /** orders placed, money spent on real sales, live products (sellers) */
+  stats: { orders: number; spent: number; products: number };
+}
+
+export interface AdminUserDetail extends AdminUser {
+  recentOrders: {
+    id: string;
+    orderNumber: string;
+    status: OrderStatus;
+    paymentStatus: PaymentStatus;
+    totalAmount: number;
+    units: number;
+    createdAt: string;
+  }[];
 }
 
 /** Returned when an online order is awaiting payment: everything the gateway checkout needs. */

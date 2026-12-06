@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { ADMIN, login, SELLER } from './helpers';
+import { ADMIN, login, SELLER, SHOPPER } from './helpers';
 
 test('seller dashboard: overview, own analytics, own products (edit stock), own orders', async ({ page }) => {
   await login(page, SELLER);
@@ -72,6 +72,73 @@ test('admin dashboard: store-wide view, all products, and order status changes',
   await status.selectOption('PROCESSING');
   await dash.getByLabel('Filter by status').selectOption('PROCESSING');
   await expect(dash.getByText(orderNumber)).toBeVisible();
+});
+
+test('admin: order details and the refunds queue', async ({ page }) => {
+  await login(page, ADMIN);
+  await page.goto('/admin');
+  const dash = page.getByRole('dialog', { name: 'Admin dashboard' });
+
+  // Overview card → Orders, straight on the refunds queue
+  await dash.getByRole('button', { name: /refunds? due/ }).click();
+  await expect(dash.getByRole('heading', { name: 'Refunds due' })).toBeVisible();
+  const first = dash.getByRole('button', { name: /^View details of order / }).first();
+  const orderNumber = (await first.getAttribute('aria-label'))!.replace('View details of order ', '');
+  await first.click();
+
+  const detail = page.getByRole('dialog', { name: 'Order details' });
+  await expect(detail.getByText('Buyer')).toBeVisible();
+  await expect(detail.getByText('Timeline')).toBeVisible();
+  await detail.getByLabel('Refund reference (optional)').fill('rfnd_e2e_1');
+  await detail.getByRole('button', { name: 'Mark refunded' }).click();
+  await expect(detail.getByText('rfnd_e2e_1')).toBeVisible();
+  await expect(detail.getByText(/Refund due/)).toHaveCount(0);
+  await detail.getByRole('button', { name: 'Close order details' }).click();
+
+  // It left the queue; searching all orders still finds it
+  await expect(dash.getByText(orderNumber)).toHaveCount(0);
+  await dash.getByRole('radio', { name: 'All orders' }).click();
+  await dash.getByLabel('Search orders').fill(orderNumber.toLowerCase());
+  await expect(dash.getByRole('button', { name: `View details of order ${orderNumber}` })).toBeVisible();
+});
+
+test('admin: users — filter sellers, block and unblock a shopper', async ({ page }) => {
+  await login(page, ADMIN);
+  await page.goto('/admin');
+  const dash = page.getByRole('dialog', { name: 'Admin dashboard' });
+  await dash
+    .getByRole('navigation', { name: 'Dashboard sections' })
+    .getByRole('button', { name: 'Users' })
+    .click();
+
+  await dash.getByRole('radio', { name: 'Sellers' }).click();
+  await expect(dash.getByText(SELLER.email)).toBeVisible();
+
+  await dash.getByRole('radio', { name: 'All' }).click();
+  // The search waits for typing to pause, so open the row that actually shows this email.
+  const openRow = async (email: string) => {
+    await dash.getByLabel('Search users').fill(email);
+    await dash
+      .getByRole('row')
+      .filter({ hasText: email })
+      .getByRole('button', { name: /^Open account / })
+      .click();
+  };
+  await openRow(SHOPPER.email);
+  const account = page.getByRole('dialog', { name: 'Account details' });
+  await expect(account.getByText('Latest orders')).toBeVisible();
+
+  page.once('dialog', d => d.accept());
+  await account.getByRole('button', { name: 'Block' }).click();
+  await expect(account.getByText('Blocked').first()).toBeVisible();
+  // Unblock straight away: later tests sign in as this shopper.
+  await account.getByRole('button', { name: 'Unblock' }).click();
+  await expect(account.getByRole('button', { name: 'Block' })).toBeVisible();
+
+  // An admin can't lock themselves out
+  await account.getByRole('button', { name: 'Close account details' }).click();
+  await openRow(ADMIN.email);
+  await expect(account.getByText(/your own account/)).toBeVisible();
 });
 
 test('shoppers cannot open the dashboard (route guard; the API also returns 403)', async ({ page }) => {

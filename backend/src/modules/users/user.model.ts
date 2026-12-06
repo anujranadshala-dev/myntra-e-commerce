@@ -38,6 +38,9 @@ const userSchema = new Schema(
     mobile: { type: String, match: INDIAN_MOBILE },
     addresses: { type: [addressSchema], default: [] },
     lastLoginAt: { type: Date },
+    /** Set by an admin. A blocked account can't log in or refresh its session (see auth.service.ts). */
+    isBlocked: { type: Boolean, default: false },
+    blockedAt: { type: Date },
     // Profile photo stored as bytes (small, ≤ 64 kB after client-side resize). select:false keeps it out of
     // every user query. It's served by GET /users/:id/avatar with long-lived caching.
     avatar: { type: Buffer, select: false },
